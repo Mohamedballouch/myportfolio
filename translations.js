@@ -31,6 +31,8 @@ export const copy = {
     researchTitle: "Notes from the lab.",
     researchIntro:
       "Research into learning, forecasting, and the coordination of real industrial systems.",
+    labInvite:
+      "See the idea at toy scale: watch an agent learn on the computer ↑",
     educationTitle: "Education",
     certificationsTitle: "Certifications",
     languages: "Arabic & Amazigh · Native / English & French · Proficient",
@@ -83,6 +85,8 @@ export const copy = {
     researchTitle: "Notes du laboratoire.",
     researchIntro:
       "Des travaux sur l’apprentissage, la prévision et la coordination de systèmes industriels réels.",
+    labInvite:
+      "L’idée en miniature : regardez un agent apprendre sur l’ordinateur ↑",
     educationTitle: "Formation",
     certificationsTitle: "Certifications",
     languages:

@@ -452,6 +452,19 @@ img {
 .paper-arrow {
   font-size: 25px;
 }
+.lab-invite {
+  margin: 26px 0 0;
+  font-size: 15px;
+}
+.lab-invite a {
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: 4px;
+}
+.lab-invite a:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  text-decoration: none;
+}
 .credentials {
   display: grid;
   grid-template-columns: 1fr 1fr;

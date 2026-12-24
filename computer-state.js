@@ -1,4 +1,12 @@
-export const APPS = ["home", "work", "about", "research", "contact"];
+export const APPS = [
+  "home",
+  "work",
+  "about",
+  "research",
+  "contact",
+  "terminal",
+  "lab",
+];
 export const DIRECTORY_SIZE = 4;
 
 export function createDesktopState() {

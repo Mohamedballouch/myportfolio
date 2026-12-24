@@ -159,6 +159,16 @@ function openProject(id, trigger) {
 document.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-project]");
   if (button) openProject(button.dataset.project, button);
+  // Page links such as "watch an agent learn" scroll to the computer and ask
+  // it to open the matching window. The request waits for the browser's own
+  // jump to the anchor, which would otherwise take focus back from the window.
+  const link = event.target.closest("a[data-desktop-open]");
+  if (link)
+    setTimeout(() =>
+      window.dispatchEvent(
+        new CustomEvent("portfolio:open", { detail: link.dataset.desktopOpen }),
+      ),
+    );
 });
 $("#dialog-close").addEventListener("click", () => dialog.close());
 dialog.addEventListener("click", (event) => {
@@ -179,15 +189,29 @@ dialog.addEventListener("close", () => {
     projectTrigger.focus({ preventScroll: true });
   projectTrigger = null;
 });
-$("#language-toggle").addEventListener("click", () => {
-  language = language === "en" ? "fr" : "en";
+function setLanguage(value) {
+  if (value === language || !["en", "fr"].includes(value)) return;
+  language = value;
   savePreference("language", language);
   render();
-});
-$("#theme-toggle").addEventListener("click", () => {
-  theme = theme === "light" ? "dark" : "light";
+}
+function setTheme(value) {
+  if (value === theme || !["light", "dark"].includes(value)) return;
+  theme = value;
   savePreference("theme", theme);
   applyTheme();
+}
+$("#language-toggle").addEventListener("click", () =>
+  setLanguage(language === "en" ? "fr" : "en"),
+);
+$("#theme-toggle").addEventListener("click", () =>
+  setTheme(theme === "light" ? "dark" : "light"),
+);
+// The desktop terminal changes preferences through the same two functions.
+window.addEventListener("portfolio:preference", (event) => {
+  const { type, value } = event.detail ?? {};
+  if (type === "language") setLanguage(value);
+  else if (type === "theme") setTheme(value);
 });
 $$("[data-filter]").forEach((button) =>
   button.addEventListener("click", () => {

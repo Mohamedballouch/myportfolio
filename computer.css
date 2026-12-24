@@ -441,19 +441,37 @@
 }
 #ballouch-computer .bos-key-rows {
   display: grid;
-  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 4px;
   margin-top: 8px;
 }
 #ballouch-computer .bos-key-rows span {
-  height: 17px;
+  display: grid;
+  place-items: center;
+  height: 22px;
+  color: var(--bos-key-ink);
   background: var(--bos-key);
   border: 1px solid var(--bos-case-edge);
   border-radius: 2px;
   box-shadow: 0 2px 0 var(--bos-case-edge);
+  font:
+    10px/1 "IBM Plex Mono",
+    monospace;
+  text-transform: uppercase;
+  cursor: pointer;
+  user-select: none;
 }
-#ballouch-computer .bos-key-rows span:nth-last-child(5) {
+#ballouch-computer .bos-key-rows span[data-key=" "] {
   grid-column: span 6;
+}
+#ballouch-computer .bos-key-rows span[data-key="Enter"] {
+  grid-column: span 3;
+}
+#ballouch-computer .bos-key-rows span:active,
+#ballouch-computer .bos-key-rows span.is-down {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--bos-case-edge);
+  background: var(--bos-case);
 }
 #ballouch-computer .bos-library {
   align-self: start;
@@ -1176,5 +1194,506 @@
   }
   #ballouch-computer .bos-base-label {
     display: none;
+  }
+}
+
+/* ---- The terminal, the lab and the research disk ---- */
+#ballouch-computer {
+  /* What the agent decides is drawn in orange; the world it lives in is green. */
+  --bos-agent: #e99b50;
+  --bos-hairline: #b9dba833;
+}
+#ballouch-computer .bos-hidden-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#ballouch-computer .bos-app-prompt {
+  font:
+    500 19px/1.5 "IBM Plex Mono",
+    monospace;
+  letter-spacing: -0.06em;
+}
+#ballouch-computer .bos-disk:nth-of-type(4) {
+  --bos-disk-color: #b79a55;
+  transform: rotate(-3deg);
+}
+#ballouch-computer .bos-disk:nth-of-type(4):hover {
+  transform: rotate(0deg) translateY(-4px);
+}
+
+#ballouch-computer .bos-term {
+  display: grid;
+  gap: 10px;
+}
+#ballouch-computer .bos-term-log {
+  height: 198px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bos-screen-dim) transparent;
+  font:
+    13px/1.6 "IBM Plex Mono",
+    monospace;
+}
+#ballouch-computer .bos-term-line {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--bos-phosphor);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#ballouch-computer button.bos-term-line,
+#ballouch-computer a.bos-term-line {
+  padding: 2px 0;
+}
+#ballouch-computer button.bos-term-line > span:first-child,
+#ballouch-computer a.bos-term-line > span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#ballouch-computer .bos-term-line.is-input {
+  margin-top: 8px;
+}
+#ballouch-computer .bos-term-line:first-child {
+  margin-top: 0;
+}
+#ballouch-computer .bos-term-prompt,
+#ballouch-computer .bos-term-line[data-tone="dim"],
+#ballouch-computer .bos-term-note {
+  color: var(--bos-screen-dim);
+}
+#ballouch-computer .bos-term-line[data-tone="error"] {
+  color: var(--bos-agent);
+}
+#ballouch-computer .bos-term-line[data-tone="strong"] {
+  font-weight: 500;
+}
+#ballouch-computer .bos-term-line[data-tone="source"] {
+  margin-top: 6px;
+}
+#ballouch-computer .bos-term-line[data-tone="quote"] {
+  width: auto;
+  margin-left: 3px;
+  padding-left: 11px;
+  border-left: 2px solid var(--bos-screen-dim);
+}
+#ballouch-computer .bos-term-line.has-note {
+  display: grid;
+  grid-template-columns: 18ch minmax(0, 1fr);
+  column-gap: 12px;
+}
+#ballouch-computer .bos-term-form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--bos-hairline);
+  font:
+    14px/1.5 "IBM Plex Mono",
+    monospace;
+}
+#ballouch-computer .bos-term-form .bos-term-prompt {
+  flex: none;
+  white-space: nowrap;
+}
+#ballouch-computer .bos-term-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 0;
+  color: var(--bos-phosphor);
+  caret-color: var(--bos-phosphor);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  font: inherit;
+}
+/* A box around a command line reads as a form field, so focus is shown the
+   way a terminal shows it: the line itself lights up. */
+#ballouch-computer .bos-screen .bos-term-input:focus-visible {
+  outline: none;
+  border-bottom-color: var(--bos-phosphor);
+}
+#ballouch-computer .bos-term-form:focus-within .bos-term-prompt {
+  color: var(--bos-phosphor);
+}
+#ballouch-computer .bos-term-try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--bos-screen-dim);
+  font:
+    12px/1.4 "IBM Plex Mono",
+    monospace;
+}
+#ballouch-computer .bos-term-try button {
+  min-height: 30px;
+  padding: 4px 9px;
+  color: var(--bos-phosphor);
+  background: transparent;
+  border: 1px solid #b9dba866;
+  font: inherit;
+}
+#ballouch-computer .bos-term-try button:hover {
+  border-color: var(--bos-phosphor);
+}
+
+#ballouch-computer .bos-window[data-view="lab"] .bos-window-content h2 {
+  margin-bottom: 14px;
+}
+#ballouch-computer .bos-lab {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 14px 30px;
+  align-items: start;
+  font:
+    12px/1.5 "IBM Plex Mono",
+    monospace;
+}
+#ballouch-computer .bos-lab p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+#ballouch-computer .bos-lab-caption,
+#ballouch-computer .bos-lab-name,
+#ballouch-computer .bos-lab-note,
+#ballouch-computer .bos-lab-figures dt {
+  color: var(--bos-screen-dim);
+}
+#ballouch-computer .bos-lab-chart {
+  --gutter: 70px;
+  position: relative;
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 18px;
+}
+#ballouch-computer .bos-lab-row,
+#ballouch-computer .bos-lab-axis {
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr);
+  align-items: center;
+}
+#ballouch-computer .bos-lab-cells {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  align-items: end;
+  height: 30px;
+  border-bottom: 1px solid var(--bos-hairline);
+}
+#ballouch-computer .bos-lab-cells i {
+  display: block;
+  height: calc(var(--level) * 100%);
+  background: var(--bos-screen-dim);
+  border-radius: 1px 1px 0 0;
+}
+#ballouch-computer .bos-lab-cells[data-row="machine"] {
+  height: 14px;
+  border-bottom: 0;
+}
+#ballouch-computer .bos-lab-cells[data-row="machine"] i {
+  height: 100%;
+  background: #b9dba81f;
+  border-radius: 1px;
+}
+#ballouch-computer .bos-lab-cells[data-row="machine"] i.is-on,
+#ballouch-computer .bos-lab-cells[data-row="battery"] i {
+  background: var(--bos-agent);
+}
+#ballouch-computer .bos-lab-cells[data-row="battery"] {
+  height: 22px;
+}
+#ballouch-computer .bos-lab-cells[data-row="bill"] {
+  height: 34px;
+}
+#ballouch-computer .bos-lab-cells[data-row="bill"] i {
+  background: var(--bos-phosphor);
+  /* A small bill must stay visible; an hour that costs nothing shows nothing. */
+  min-height: min(2px, calc(var(--level) * 1000px));
+}
+#ballouch-computer .bos-lab-peak,
+#ballouch-computer .bos-lab-chart::after {
+  --hour: calc((100% - var(--gutter)) / 24);
+  position: absolute;
+  top: 0;
+  bottom: 18px;
+  pointer-events: none;
+}
+#ballouch-computer .bos-lab-peak {
+  left: calc(var(--gutter) + var(--hour) * var(--from));
+  width: calc(var(--hour) * var(--span));
+  background: #b9dba812;
+  border-inline: 1px solid var(--bos-hairline);
+}
+#ballouch-computer .bos-lab-peak span {
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--bos-screen-dim);
+  font-size: 10px;
+  white-space: nowrap;
+}
+/* The hour being read with the pointer or the arrow keys. */
+#ballouch-computer .bos-lab-chart[data-cursor]::after {
+  content: "";
+  left: calc(var(--gutter) + var(--hour) * var(--cursor));
+  width: var(--hour);
+  top: 16px;
+  outline: 1px solid var(--bos-phosphor);
+  outline-offset: 1px;
+}
+#ballouch-computer .bos-lab-axis div,
+#ballouch-computer .bos-lab-years div {
+  position: relative;
+  height: 14px;
+}
+#ballouch-computer .bos-lab-axis b,
+#ballouch-computer .bos-lab-years b {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  color: var(--bos-screen-dim);
+  font-size: 10px;
+  font-weight: 400;
+}
+#ballouch-computer .bos-lab-years b {
+  translate: -100% 0;
+}
+#ballouch-computer .bos-lab-years span {
+  display: block;
+  color: var(--bos-screen-dim);
+  font-size: 10px;
+  text-align: right;
+}
+#ballouch-computer .bos-lab .bos-lab-readout {
+  /* Room for three lines, so the window does not jump when training ends. */
+  min-height: 4.5em;
+  margin-top: 8px;
+  color: var(--bos-phosphor);
+}
+#ballouch-computer .bos-lab .bos-lab-note {
+  margin-top: 8px;
+  font-size: 11px;
+}
+#ballouch-computer .bos-lab-note a {
+  white-space: nowrap;
+}
+#ballouch-computer .bos-lab-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#ballouch-computer .bos-lab-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  /* Labels may wrap; the figures in a row still sit on one line. */
+  align-items: end;
+  margin: 0 0 12px;
+}
+#ballouch-computer .bos-lab-figures dt {
+  font-size: 11px;
+}
+#ballouch-computer .bos-lab-figures dd {
+  margin: 0;
+  font-size: 15px;
+}
+#ballouch-computer .bos-lab-figures [data-figure="bill"] dd {
+  font:
+    500 28px/1.1 "Space Grotesk",
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+#ballouch-computer .bos-lab-curve {
+  position: relative;
+  height: 66px;
+  margin: 6px 0 0 28px;
+  border-bottom: 1px solid var(--bos-hairline);
+  border-left: 1px solid var(--bos-hairline);
+}
+#ballouch-computer .bos-lab-years {
+  margin-left: 28px;
+}
+#ballouch-computer .bos-lab-scale {
+  position: absolute;
+  inset: -5px auto -5px -28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 22px;
+  color: var(--bos-screen-dim);
+  font-size: 10px;
+  text-align: right;
+}
+#ballouch-computer .bos-lab-scale b {
+  font-weight: 400;
+}
+#ballouch-computer .bos-lab-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  background: var(--bos-phosphor);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bos-screen);
+}
+#ballouch-computer .bos-lab-curve svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+#ballouch-computer .bos-lab-line {
+  fill: none;
+  stroke: var(--bos-phosphor);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+#ballouch-computer .bos-lab-best {
+  stroke: var(--bos-screen-dim);
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+#ballouch-computer .bos-lab-best-label {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--best) * 100% + 3px);
+  color: var(--bos-screen-dim);
+  font-size: 10px;
+}
+#ballouch-computer .bos-lab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 12px;
+}
+#ballouch-computer[data-focused="true"] .bos-term-log {
+  height: 300px;
+  font-size: 14px;
+}
+
+#ballouch-computer .bos-window-content {
+  container-type: inline-size;
+}
+@container (max-width: 560px) {
+  #ballouch-computer .bos-lab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* One column: the controls come straight after the chart they drive. */
+  #ballouch-computer .bos-lab-day,
+  #ballouch-computer .bos-lab-progress {
+    display: contents;
+  }
+  #ballouch-computer .bos-lab-actions {
+    order: 1;
+    margin-top: 0;
+  }
+  #ballouch-computer .bos-lab-figures,
+  #ballouch-computer .bos-lab-progress .bos-lab-caption,
+  #ballouch-computer .bos-lab-curve,
+  #ballouch-computer .bos-lab-years {
+    order: 2;
+  }
+  #ballouch-computer .bos-lab .bos-lab-note {
+    order: 3;
+  }
+  #ballouch-computer .bos-lab-figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+  }
+  #ballouch-computer .bos-lab-curve,
+  #ballouch-computer .bos-lab-readout,
+  #ballouch-computer .bos-lab .bos-lab-note {
+    margin-top: 0;
+  }
+  #ballouch-computer .bos-lab {
+    gap: 8px;
+  }
+  #ballouch-computer .bos-lab-years {
+    margin-top: -6px;
+  }
+}
+@media (max-width: 960px) {
+  #ballouch-computer .bos-library {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  #ballouch-computer .bos-library {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  #ballouch-computer .bos-term-log {
+    height: 216px;
+  }
+  /* 16px keeps phones from zooming the page when the input is focused. */
+  #ballouch-computer .bos-term-form {
+    font-size: 16px;
+  }
+  #ballouch-computer .bos-term-line.has-note {
+    display: block;
+  }
+  #ballouch-computer .bos-term-line.has-note .bos-term-note {
+    display: block;
+    padding-left: 2ch;
+  }
+  #ballouch-computer .bos-lab-chart {
+    --gutter: 58px;
+  }
+  #ballouch-computer .bos-lab-cells {
+    gap: 1px;
+  }
+  #ballouch-computer .bos-lab-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #ballouch-computer .bos-icons button {
+    min-width: 50px;
+  }
+  /* Too small to read or press here: the keys go back to being decoration. */
+  #ballouch-computer .bos-key-rows span {
+    height: 14px;
+    font-size: 0;
+    pointer-events: none;
+  }
+}
+@media (max-width: 390px) {
+  #ballouch-computer .bos-library {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #ballouch-computer .bos-library .bos-disk:nth-of-type(4) {
+    transform: none;
+  }
+}
+@media (forced-colors: active) {
+  #ballouch-computer .bos-lab-cells i,
+  #ballouch-computer .bos-lab-cells[data-row="machine"] i.is-on {
+    background: CanvasText;
+  }
+  #ballouch-computer .bos-lab-cells[data-row="machine"] i {
+    background: transparent;
+    outline: 1px solid GrayText;
+    outline-offset: -1px;
   }
 }

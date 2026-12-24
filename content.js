@@ -504,3 +504,9 @@ export const certifications = [
   "Spark Machine Learning Library (MLlib) — IBM / Cognitive Class",
   "Neural Networks and Deep Learning — Coursera",
 ];
+
+export const contact = {
+  email: "ballouch.mo@gmail.com",
+  linkedin: "https://linkedin.com/in/mohamed-ballouch",
+  github: "https://github.com/Mohamedballouch",
+};

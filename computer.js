@@ -2,6 +2,7 @@ import { projects } from "./content.js";
 import { desktopCopy } from "./computer-copy.js";
 import { desktopWindow, featuredDisks } from "./computer-views.js";
 import {
+  APPS,
   createDesktopState,
   beginActivity,
   cancelActivity,
@@ -10,6 +11,15 @@ import {
   directoryPage,
   selectDesktopTab,
 } from "./computer-state.js";
+import { createTerminalUI } from "./terminal-ui.js";
+import { createLab } from "./lab.js";
+
+// The keyboard under the screen, row by row. French visitors get AZERTY.
+const KEY_ROWS = {
+  en: ["qwertyuiop", "asdfghjkl-", "zxcvbnm/.⌫", "? ⏎"],
+  fr: ["azertyuiop", "qsdfghjklm", "wxcvbn/.-⌫", "? ⏎"],
+};
+const KEY_NAMES = { "⌫": "Backspace", "⏎": "Enter" };
 
 const root = document.getElementById("ballouch-computer");
 if (root) {
@@ -26,6 +36,15 @@ if (root) {
     flight = null,
     ghost = null,
     bootReturn = null;
+  const keyTimers = new Set();
+  const terminal = createTerminalUI({ root, language, perform, pressKey });
+  const lab = createLab({
+    root,
+    copy: words,
+    language,
+    reducedMotion: () => motion.matches,
+    announce: status,
+  });
   const mainParts = [
     ...root.querySelectorAll(".bos-menu, .bos-desktop, .bos-taskbar"),
   ];
@@ -39,12 +58,15 @@ if (root) {
       ? ui.desktopReady
       : project
         ? `${ui.loaded}: ${project.title[language()]}`
-        : state.view === "home"
-          ? ui.ready
-          : ui.desktopReady;
+        : state.view === "lab"
+          ? lab.status()
+          : state.view === "home"
+            ? ui.ready
+            : ui.desktopReady;
   }
   function stop({ restoreFocus = true } = {}) {
     cancelActivity(state);
+    lab.pause({ quiet: true });
     timers.forEach(clearTimeout);
     timers = [];
     flight?.cancel();
@@ -72,19 +94,68 @@ if (root) {
     $(".bos-wallpaper").hidden = !state.closed;
     $(".bos-window-title").textContent = view.title;
     $(".bos-window-content").innerHTML = view.html;
+    $(".bos-window").dataset.view = state.view;
     status(readyStatus());
-    if (!state.closed && (focus || replacingFocus))
-      $("#os-window-heading").focus({ preventScroll: true });
+    const wantsFocus = !state.closed && (focus || replacingFocus);
+    if (state.view === "terminal")
+      terminal.mount({ focus: wantsFocus, typing: replacingFocus });
+    else {
+      if (state.view === "lab") lab.mount();
+      if (wantsFocus) $("#os-window-heading").focus({ preventScroll: true });
+    }
   }
   function open(view, { focus = true } = {}) {
-    if (
-      !ids.includes(view) &&
-      !["home", "work", "about", "research", "contact"].includes(view)
-    )
-      return;
+    if (!ids.includes(view) && !APPS.includes(view)) return;
     stop({ restoreFocus: false });
     navigateDesktop(state, view, ids);
     render({ focus });
+  }
+  function closeWindow() {
+    stop();
+    state.closed = true;
+    $(".bos-window").hidden = true;
+    $(".bos-wallpaper").hidden = false;
+    status(words().desktopReady);
+    root.querySelector(".bos-icons button").focus({ preventScroll: true });
+  }
+  // Carries out what a terminal command asked the desktop to do.
+  function perform(effect) {
+    if (effect.type === "open") open(effect.view);
+    else if (effect.type === "train") {
+      open("lab");
+      lab.start();
+    } else if (effect.type === "reboot") boot();
+    else if (effect.type === "exit") closeWindow();
+    else if (effect.type === "language" || effect.type === "theme")
+      window.dispatchEvent(
+        new CustomEvent("portfolio:preference", { detail: effect }),
+      );
+  }
+  function buildKeyboard() {
+    $(".bos-key-rows").replaceChildren(
+      ...KEY_ROWS[language()].flatMap((row) =>
+        [...row].map((symbol) => {
+          const key = document.createElement("span");
+          key.dataset.key = KEY_NAMES[symbol] ?? symbol;
+          key.textContent = symbol.trim();
+          return key;
+        }),
+      ),
+    );
+  }
+  // Lights the on-screen key that matches a real key press.
+  function pressKey(name) {
+    const wanted = name.length === 1 ? name.toLowerCase() : name;
+    const key = [...root.querySelectorAll(".bos-key-rows span")].find(
+      (candidate) => candidate.dataset.key === wanted,
+    );
+    if (!key) return;
+    key.classList.add("is-down");
+    const timer = setTimeout(() => {
+      key.classList.remove("is-down");
+      keyTimers.delete(timer);
+    }, 140);
+    keyTimers.add(timer);
   }
   function localize() {
     stop();
@@ -110,16 +181,24 @@ if (root) {
       disk.querySelector("strong").textContent = labels[1];
       disk.querySelector("em").textContent = labels[2];
     }
+    const labDisk = root.querySelector('.bos-disk[data-os-disk="lab"]');
+    labDisk.setAttribute("aria-label", `${ui.insertLabel}: ${ui.lab.name}`);
+    labDisk.querySelector("small").textContent = ui.labDisk[0];
+    labDisk.querySelector("strong").textContent = ui.labDisk[1];
+    labDisk.querySelector("em").textContent = ui.labDisk[2];
+    buildKeyboard();
     $(".bos-focus").textContent = state.focused ? ui.unfocus : ui.focus;
     render();
   }
-  function loadProject(id, trigger) {
+  // Loads a project disk, or the lab disk when `id` is "lab".
+  function loadDisk(id, trigger) {
     const project = projects.find((p) => p.id === id);
-    if (!project) return;
+    if (!project && id !== "lab") return;
+    const title = project ? project.title[language()] : words().lab.name;
     stop();
     const revision = beginActivity(state, "disk", id);
     root.dataset.reading = "true";
-    status(`${words().reading}: ${project.title[language()]}`);
+    status(`${words().reading}: ${title}`);
     const finish = () => {
       const activity = completeActivity(state, revision);
       if (!activity || !root.isConnected) return;
@@ -127,7 +206,11 @@ if (root) {
       navigateDesktop(state, activity.target, ids);
       render({ focus: document.activeElement === trigger });
     };
-    const disk = root.querySelector(`.bos-disk[data-os-project="${id}"]`);
+    const disk = root.querySelector(
+      project
+        ? `.bos-disk[data-os-project="${id}"]`
+        : `.bos-disk[data-os-disk="${id}"]`,
+    );
     if (
       motion.matches ||
       state.focused ||
@@ -145,6 +228,7 @@ if (root) {
     flying.inert = true;
     flying.setAttribute("aria-hidden", "true");
     flying.removeAttribute("data-os-project");
+    flying.removeAttribute("data-os-disk");
     flying.style.setProperty(
       "--bos-disk-color",
       getComputedStyle(disk).getPropertyValue("--bos-disk-color"),
@@ -221,8 +305,8 @@ if (root) {
   listen(root, "click", (event) => {
     const button = event.target.closest("button");
     if (!button || !root.contains(button)) return;
-    if (button.dataset.osProject) {
-      loadProject(button.dataset.osProject, button);
+    if (button.dataset.osProject || button.dataset.osDisk) {
+      loadDisk(button.dataset.osProject || button.dataset.osDisk, button);
       return;
     }
     if (button.dataset.open) {
@@ -246,12 +330,7 @@ if (root) {
       return;
     }
     if (button.classList.contains("bos-close")) {
-      stop();
-      state.closed = true;
-      $(".bos-window").hidden = true;
-      $(".bos-wallpaper").hidden = false;
-      status(words().desktopReady);
-      root.querySelector(".bos-icons button").focus({ preventScroll: true });
+      closeWindow();
       return;
     }
     if (button.classList.contains("bos-power")) {
@@ -279,6 +358,16 @@ if (root) {
       render();
     }
   });
+  // The on-screen keys type into the terminal. They are a mouse extra: the
+  // press must not take focus away from the terminal's input.
+  listen($(".bos-key-rows"), "mousedown", (event) => event.preventDefault());
+  listen($(".bos-key-rows"), "click", (event) => {
+    const key = event.target.closest("span[data-key]");
+    if (!key) return;
+    if (state.view !== "terminal" || state.closed) open("terminal");
+    terminal.type(key.dataset.key);
+  });
+  listen(window, "portfolio:open", (event) => open(event.detail));
   listen(window, "portfolio:language", localize);
   listen(window, "portfolio:inspect", () => stop());
   function settle() {
@@ -297,6 +386,7 @@ if (root) {
   });
   function dispose() {
     stop({ restoreFocus: false });
+    keyTimers.forEach(clearTimeout);
     events.abort();
     observer.disconnect();
   }
@@ -308,8 +398,5 @@ if (root) {
     if (!root.isConnected) dispose();
   });
   observer.observe(document.body, { childList: true, subtree: true });
-  $(".bos-key-rows").replaceChildren(
-    ...Array.from({ length: 23 }, () => document.createElement("span")),
-  );
   localize();
 }
