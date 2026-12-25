@@ -31,7 +31,7 @@
   --panel: #13292a;
 }
 /* a still of the first shot, until the real one is ready */
-.city {
+.scene.city {
   background: var(--night) url("./city-night.jpg") 50% 50% / cover;
 }
 .city .opening {
