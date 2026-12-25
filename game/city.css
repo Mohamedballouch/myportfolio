@@ -1,0 +1,581 @@
+/* The Ballouch Files: title, compass, prompts, case files and the case list */
+.city {
+  --cream: #f8ecca;
+  --ink: #0d1716;
+  --red: #c23a28;
+  background: #0b1817;
+  color: var(--cream);
+  font: 16px/1.5 "Archivo", system-ui, sans-serif;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.city .view,
+.city canvas {
+  display: block;
+}
+.city .view {
+  position: absolute;
+  inset: 0;
+}
+.city .view canvas {
+  outline: 0;
+  touch-action: pan-y; /* a sideways drag looks around, up and down scrolls the page */
+  cursor: grab;
+}
+.city button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+}
+.city .front,
+.city .goal,
+.city .radar,
+.city .open-list,
+.city .place,
+.city .pin,
+.city .act,
+.city .stick,
+.city .run,
+.city .file,
+.city .cases {
+  position: absolute;
+}
+.city .shell {
+  position: absolute;
+  inset: 0;
+}
+.city:not(.ready) .shell {
+  visibility: hidden;
+}
+
+/* title */
+.city .hint {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  right: 16px;
+  bottom: 16px;
+  margin: 0;
+  padding: 8px 14px;
+  background: rgba(8, 22, 24, 0.86);
+  font-size: 15px;
+}
+.city.slow .hint {
+  display: block;
+}
+.city .front {
+  left: max(20px, 6vw);
+  bottom: max(28px, 9vh);
+  max-width: 640px;
+  text-shadow: 0 2px 18px rgba(4, 12, 12, 0.85);
+}
+.city h1 {
+  margin: 0;
+  font: 400 clamp(60px, min(11.4vw, 19vh), 164px) / 0.84 "League Gothic", Impact, sans-serif;
+  letter-spacing: 0.002em;
+  text-wrap: balance;
+}
+.city .front p {
+  margin: 18px 0 0;
+  max-width: 32em;
+  font-size: 18px;
+}
+.city .front .keys {
+  max-width: none;
+  font-size: 15px;
+  margin-top: 16px;
+  text-wrap: balance;
+}
+.city .menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}
+.city .menu button,
+.city .row button {
+  min-height: 54px;
+  padding: 4px 28px 6px;
+  background: var(--cream);
+  color: var(--ink);
+  font: 400 30px/1 "League Gothic", Impact, sans-serif;
+  letter-spacing: 0.02em;
+}
+.city .menu button:first-child {
+  background: var(--red);
+  color: #fff6e2;
+  padding-inline: 44px;
+}
+.city button:hover {
+  filter: brightness(1.12);
+}
+.city[data-mode="title"] :is(.goal, .radar, .open-list, .place, .pin, .act, .stick, .run),
+.city:not([data-mode="title"]) .front,
+.city[data-mode="file"] :is(.goal, .radar, .open-list, .place, .pin, .act, .stick, .run) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.city .front {
+  transition: opacity 0.5s;
+}
+.city .front::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -30vw;
+  right: -14vw;
+  top: -16vh;
+  bottom: -20vh;
+  background: radial-gradient(closest-side at 42% 60%, rgba(5, 15, 15, 0.72), rgba(5, 15, 15, 0));
+}
+
+/* film bars when a case opens */
+.city .bars::before,
+.city .bars::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8.5%;
+  background: #000;
+  transition: transform 0.7s cubic-bezier(0.3, 0, 0.1, 1);
+  pointer-events: none;
+}
+.city .bars::before {
+  top: 0;
+  transform: translateY(-101%);
+}
+.city .bars::after {
+  bottom: 0;
+  transform: translateY(101%);
+}
+.city[data-mode="file"] .bars::before,
+.city[data-mode="file"] .bars::after {
+  transform: none;
+}
+.city .black {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+  z-index: 6;
+}
+.city.dark-cut .black {
+  opacity: 1;
+}
+
+/* while you walk */
+.city .goal {
+  left: max(16px, 2.4vw);
+  top: 18px;
+  text-shadow: 0 1px 10px rgba(4, 12, 12, 0.9);
+}
+.city .goal button {
+  display: block;
+  text-align: left;
+  background: none;
+  padding: 0 0 0 16px;
+  border-left: 5px solid #ffd21f;
+  font: 400 clamp(27px, 2.6vw, 38px) / 1 "League Gothic", Impact, sans-serif;
+  letter-spacing: 0.01em;
+  text-shadow: inherit;
+}
+.city .goal small {
+  display: block;
+  font: 500 15px/1.4 "Archivo", sans-serif;
+  letter-spacing: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.city .count {
+  margin: 8px 0 0 21px;
+  font-size: 15px;
+}
+.city .radar {
+  right: max(16px, 2.4vw);
+  top: 18px;
+  width: 132px;
+  height: 132px;
+}
+.city .open-list {
+  right: max(16px, 2.4vw);
+  top: 160px;
+  width: 132px;
+  min-height: 44px;
+  background: rgba(8, 22, 24, 0.82);
+  font-weight: 600;
+}
+.city .place {
+  left: max(16px, 2.4vw);
+  bottom: 30px;
+  opacity: 0;
+  transition: opacity 0.8s;
+  pointer-events: none;
+  text-shadow: 0 2px 16px rgba(4, 12, 12, 0.95);
+  max-width: 46%;
+}
+.city .place.show {
+  opacity: 1;
+}
+.city .place strong {
+  display: block;
+  font: 400 clamp(44px, 5.4vw, 78px) / 0.95 "League Gothic", Impact, sans-serif;
+}
+.city .place span {
+  font-size: 18px;
+}
+.city .pin {
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.city .pin i {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: 20px;
+  height: 20px;
+  background: #ffd21f;
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 4px rgba(13, 23, 22, 0.55);
+}
+.city .pin b {
+  position: absolute;
+  top: 17px;
+  transform: translateX(-50%);
+  font: 600 15px/1 "Archivo", sans-serif;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px #000;
+}
+.city .act {
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 24px);
+  max-width: calc(100% - 32px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 6px 22px 6px 10px;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.2;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.city .act.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.city .act kbd {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--cream);
+  font: 700 19px/1 "Archivo", sans-serif;
+}
+.city .stick,
+.city .run {
+  display: none;
+}
+@media (pointer: coarse) {
+  .city .front .keys,
+  .city .act kbd {
+    display: none;
+  }
+  .city .act {
+    padding-left: 20px;
+    bottom: 176px;
+  }
+  .city .place {
+    bottom: 30%;
+  }
+  .city .stick {
+    display: block;
+    left: 22px;
+    bottom: 22px;
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    background: rgba(8, 22, 24, 0.5);
+    border: 3px solid rgba(248, 236, 202, 0.7);
+    touch-action: none;
+  }
+  .city .stick i {
+    position: absolute;
+    left: 36px;
+    top: 36px;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background: var(--cream);
+  }
+  .city .run {
+    display: block;
+    right: 22px;
+    bottom: 44px;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    background: rgba(8, 22, 24, 0.6);
+    border: 3px solid rgba(248, 236, 202, 0.7);
+    font: 400 26px/1 "League Gothic", Impact, sans-serif;
+    touch-action: none;
+  }
+  .city .run[aria-pressed="true"] {
+    background: var(--red);
+  }
+}
+
+/* the case file */
+.city .file {
+  right: max(16px, 4.5vw);
+  top: 11%;
+  max-height: 78%;
+  width: min(460px, calc(100% - 32px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #f7eed6;
+  color: #1c1a17;
+  z-index: 3;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  -webkit-user-select: text;
+  user-select: text;
+  animation: city-file 0.6s 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+@keyframes city-file {
+  from {
+    transform: translate(60px, 0);
+    opacity: 0;
+  }
+}
+.city .file .in {
+  padding: 26px 28px 0;
+}
+.city .file figure {
+  float: right;
+  width: 118px;
+  margin: 0 0 8px 16px;
+  padding: 7px 7px 20px;
+  background: #fff;
+  box-shadow: 0 5px 14px rgba(40, 20, 8, 0.4);
+  transform: rotate(3deg);
+}
+.city .file figure svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: #f5b916;
+  font-family: "Archivo", sans-serif;
+}
+.city .file h2,
+.city .cases h2 {
+  margin: 0;
+  font: 400 44px/0.95 "League Gothic", Impact, sans-serif;
+  outline: 0;
+  text-wrap: balance;
+}
+.city .file h3,
+.city .cases h3 {
+  margin: 20px 0 4px;
+  font: 400 27px/1 "League Gothic", Impact, sans-serif;
+}
+.city .file p {
+  margin: 11px 0 0;
+}
+.city .file .where {
+  color: #5f584c;
+}
+.city .file .stamp {
+  display: inline-block;
+  font: 400 24px/1 "League Gothic", Impact, sans-serif;
+  color: #17614b;
+  border: 3px solid;
+  padding: 4px 10px 5px;
+  transform: rotate(-2deg);
+}
+.city .file .stamp.open {
+  color: #b32c1b;
+}
+.city .file .stamp + p {
+  clear: right;
+}
+.city .file ul {
+  margin: 0;
+  padding: 0 0 0 19px;
+}
+.city .file .where + ul,
+.city .file h2 + ul {
+  margin-top: 14px;
+}
+.city .file li + li {
+  margin-top: 6px;
+}
+.city .file a,
+.city .tools span:not(:last-child)::after {
+  content: ", ";
+}
+.city .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+  clear: both;
+}
+.city .file .row {
+  position: sticky;
+  bottom: 0;
+  margin: 14px -28px 0;
+  padding: 12px 28px 20px;
+  background: linear-gradient(rgba(247, 238, 214, 0), #f7eed6 12px);
+}
+.city .row button {
+  min-height: 48px;
+  padding: 2px 20px 4px;
+  font-size: 26px;
+  background: var(--ink);
+  color: var(--cream);
+}
+.city .row .hot {
+  background: var(--red);
+  color: #fff6e2;
+}
+
+/* the list, for anyone in a hurry */
+.city .cases {
+  inset: 0;
+  z-index: 5;
+  overflow: auto;
+  background: rgba(7, 18, 18, 0.97);
+}
+.city .cases .in {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 34px 20px 40px;
+}
+.city .cases ul {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 10px;
+}
+.city .cases li button {
+  width: 100%;
+  height: 100%;
+  min-height: 60px;
+  padding: 10px 16px;
+  text-align: left;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.city .cases small {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+}
+.city .cases .seen {
+  background: #9fc0ad;
+}
+.city .cases .also button {
+  min-height: 48px;
+  background: #1c3431;
+  color: var(--cream);
+  font-size: 16px;
+}
+.city .cases .row button {
+  background: var(--red);
+  color: #fff6e2;
+}
+.city :focus-visible {
+  outline: 3px solid #ffd21f;
+  outline-offset: 3px;
+}
+.city .view canvas:focus-visible {
+  outline: 0;
+}
+
+.city[data-tall="true"] .file {
+  left: 12px;
+  right: 12px;
+  width: auto;
+  top: auto;
+  bottom: 12px;
+  max-height: 62%;
+}
+.city[data-tall="true"] .file .in {
+  padding: 20px 20px 0;
+}
+.city[data-tall="true"] .file .row {
+  margin-inline: -20px;
+  padding: 10px 20px 14px;
+}
+.city[data-tall="true"] .file h2 {
+  font-size: 36px;
+}
+.city[data-tall="true"] .front {
+  right: 20px;
+}
+.city[data-tall="true"] .goal {
+  right: 130px;
+}
+.city[data-tall="true"] .radar,
+.city[data-tall="true"] .open-list {
+  width: 96px;
+}
+.city[data-tall="true"] .radar {
+  height: 96px;
+}
+.city[data-tall="true"] .open-list {
+  top: 122px;
+  font-size: 15px;
+}
+.city[data-low="true"] .front p {
+  display: none;
+}
+.city[data-low="true"] h1 {
+  font-size: 74px;
+}
+.city[data-low="true"] .bars {
+  display: none;
+}
+.city[data-low="true"] .file .row {
+  position: static;
+}
+.city[data-low="true"] .file figure {
+  width: 84px;
+  padding-bottom: 12px;
+}
+.city[data-low="true"] .file {
+  top: 10px;
+  max-height: calc(100% - 20px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .city *,
+  .city *::before,
+  .city *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
