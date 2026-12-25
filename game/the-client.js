@@ -4,6 +4,7 @@ import { projects } from "../content.js";
 import { escapeHTML as esc } from "../views.js";
 import { caseHTML, contactHTML } from "./cards.js";
 import { words } from "./copy.js";
+import { listen } from "./listen.js";
 import { officeSVG } from "./office-art.js";
 import { SHADOWS } from "./office-shadows.js";
 import { picture } from "./pictures.js";
@@ -15,13 +16,15 @@ export function mount(root, lang) {
   root.innerHTML = `
   <div class="stage">${officeSVG}<div class="grain"></div><div class="dim"></div></div>
   <div class="talk">
-    <h1 class="line" id="hero-title"></h1>
+    <h1 class="line" id="hero-title" aria-live="polite"></h1>
+    <form class="own"><textarea rows="2" maxlength="240" enterkeyhint="send" autocomplete="off"></textarea><small></small><button type="submit"></button></form>
     <div class="ask"></div>
   </div>
   <div class="folder" hidden><button type="button" class="tab" data-pick="more"></button><div class="sheet" tabindex="-1"></div></div>`;
   const $ = (s) => root.querySelector(s);
   const heard = new Set();
-  let now = null; // what was asked last: a project, "who", "take", or nothing yet
+  let now = null; // what was asked last: a project, "who", "take", "skill", "none", or nothing yet
+  let told = null; // what the visitor typed, and what listen() made of it
   let timer = 0;
 
   function say(text, atOnce = calm.matches) {
@@ -55,6 +58,7 @@ export function mount(root, lang) {
   const choice = (id, text, cls = "") => `<li class="${cls}"><button type="button" data-pick="${id}"${cls === "now" ? ' aria-current="true"' : ""}${heard.has(id) ? ' class="heard"' : ""}>${esc(text)}</button></li>`;
   function ask() {
     now = null;
+    told = null;
     say(w.again);
     shut();
     list();
@@ -64,10 +68,16 @@ export function mount(root, lang) {
   function list() {
     $(".ask").innerHTML = `<ul class="many">${w.problems.map(([id, q]) => choice(id, q, id === now ? "now" : "")).join("")}</ul><ul class="few">${choice("more", w.more, "back")}${choice("who", w.who, "who")}${choice("take", w.take, "take")}</ul>`;
   }
-  const answer = () => (now === "who" ? w.whoAnswer : now === "take" ? w.takeAnswer : now ? w.problems.find(([id]) => id === now)[2] : heard.size ? w.again : w.hello);
+  const reply = () => (now === "who" ? w.whoAnswer : now === "take" ? w.takeAnswer : now ? w.problems.find(([id]) => id === now)[2] : heard.size ? w.again : w.hello);
+  function answer() {
+    if (now === "none") return w.none;
+    if (now === "skill") return w.skill(told.skill, told.group[lang]);
+    if (!told?.heard?.length || now === "who" || now === "take") return reply();
+    return `${(told.tool ? w.used : w.heard)(told.heard)} ${reply()}`;
+  }
   const file = () =>
-    now === "take"
-      ? contactHTML(lang, "Mohamed Ballouch")
+    now === "take" || now === "none"
+      ? contactHTML(lang, "Mohamed Ballouch", now === "none" ? told.text : "")
       : `<figure class="photo">${picture(now, lang)}</figure>${caseHTML(projects.find((p) => p.id === now), lang)}`;
   function hand(cls = "") {
     const f = $(".folder");
@@ -97,13 +107,29 @@ export function mount(root, lang) {
     $(".folder").hidden = true;
     root.dataset.file = "false";
   }
-  function pick(id) {
+  // Finds the case that fits the words in the box.
+  const box = $(".own textarea");
+  function hear() {
+    const text = box.value.trim();
+    const found = listen(text);
+    if (!found) {
+      if (!now) say(w.listening);
+      return box.focus({ preventScroll: true });
+    }
+    const here = document.activeElement === box && matchMedia("(pointer: fine)").matches;
+    if (found.id !== "none") box.value = "";
+    else box.blur();
+    pick(found.id, { ...found, text });
+    if (here && box.offsetParent) box.focus({ preventScroll: true });
+  }
+  function pick(id, words = null) {
     if (id === "more") return ask();
-    heard.add(id);
+    told = words;
+    if (id !== "skill" && id !== "none") heard.add(id);
     now = id;
     say(answer());
-    if (id === "who") shut();
-    else if (id === "take") {
+    if (id === "who" || id === "skill") shut();
+    else if (id === "take" || id === "none") {
       tell(null);
       tip();
       hand("card");
@@ -111,7 +137,7 @@ export function mount(root, lang) {
       hand();
       tell(id);
     }
-    root.dataset.said = "true";
+    root.dataset.said = String(id !== "skill"); // that one ends on a question, so the box stays
     list();
     const again = root.querySelector(`.ask [data-pick="${id}"]`);
     (again?.offsetParent ? again : $(".back button, .take button"))?.focus({ preventScroll: true });
@@ -121,6 +147,10 @@ export function mount(root, lang) {
     $(".stage svg").setAttribute("aria-label", w.scene);
     $(".plate").textContent = w.plate;
     $(".tab").textContent = w.putBack;
+    box.placeholder = w.own;
+    box.setAttribute("aria-label", w.own);
+    $(".own small").textContent = w.stays;
+    $(".own button").textContent = w.say;
     list();
   }
 
@@ -130,31 +160,92 @@ export function mount(root, lang) {
     if (b) pick(b.dataset.pick);
     else if (root.classList.contains("speaking")) say.finish?.();
   });
-  // the eyes follow you
-  const irises = root.querySelectorAll(".iris");
-  const head = root.querySelector(".head");
-  on("pointermove", (e) => {
-    if (calm.matches) return;
-    const r = head.getBoundingClientRect();
-    const dx = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / 420));
-    const dy = Math.max(-1, Math.min(1, (e.clientY - r.top - r.height * 0.62) / 320));
-    irises.forEach((i) => (i.style.transform = `translate(${dx * 5}px,${dy * 1.8}px)`));
-    const s = $(".stage").getBoundingClientRect();
-    aim.x = Math.max(-1, Math.min(1, ((e.clientX - s.left) / s.width) * 2 - 1));
-    aim.y = Math.max(-1, Math.min(1, ((e.clientY - s.top) / s.height) * 2 - 1));
-    if (!drifting) drifting = requestAnimationFrame(drift);
+  root.querySelector(".own").addEventListener("submit", (e) => {
+    e.preventDefault();
+    hear();
   });
+  on("keydown", (e) => {
+    if (e.target === box && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      hear();
+    }
+  });
+  // He looks at you, turns his head a little, and reads along while you type.
+  const irises = root.querySelectorAll(".iris");
+  const pupils = root.querySelectorAll(".catiris");
+  const faces = root.querySelectorAll(".face");
+  const turn = root.querySelector(".turn");
+  const head = root.querySelector(".head");
   const layers = [...root.querySelectorAll(".deep")];
+  const clamp = (v) => Math.max(-1, Math.min(1, v));
   const aim = { x: 0, y: 0 };
   const eye = { x: 0, y: 0 };
+  const gaze = { x: 0, y: 0.2 };
+  const look = { x: 0, y: 0.2 };
   let drifting = 0;
+  let moved = 0;
+  const wake = () => (drifting ||= calm.matches ? 0 : requestAnimationFrame(drift));
+  function lookAt(x, y) {
+    const r = head.getBoundingClientRect();
+    gaze.x = clamp((x - r.left - r.width / 2) / 420);
+    gaze.y = clamp((y - r.top - r.height * 0.62) / 320);
+    moved = performance.now();
+    wake();
+  }
+  const watch = () => {
+    const r = box.getBoundingClientRect();
+    lookAt(r.left + Math.min(r.width, 24 + box.value.length * 6), r.top + r.height / 2);
+  };
+  on("pointermove", (e) => {
+    const s = $(".stage").getBoundingClientRect();
+    aim.x = clamp(((e.clientX - s.left) / s.width) * 2 - 1);
+    aim.y = clamp(((e.clientY - s.top) / s.height) * 2 - 1);
+    lookAt(e.clientX, e.clientY);
+  });
+  on("pointerdown", (e) => lookAt(e.clientX, e.clientY));
+  on("input", () => {
+    root.classList.toggle("listening", box.value.trim() !== "");
+    watch();
+  });
+  on("focusout", () => root.classList.remove("listening"));
   function drift() {
     eye.x += (aim.x - eye.x) * 0.08;
     eye.y += (aim.y - eye.y) * 0.08;
-    const depth = [[-7, -4], [-14, -7], [9, 4], [24, 6]];
-    layers.forEach((l, i) => (l.style.transform = `translate(${(-eye.x * depth[i][0]).toFixed(2)}px,${(-eye.y * depth[i][1]).toFixed(2)}px)`));
-    const more = Math.abs(aim.x - eye.x) + Math.abs(aim.y - eye.y) > 0.004;
+    look.x += (gaze.x - look.x) * 0.14;
+    look.y += (gaze.y - look.y) * 0.14;
+    const depth = [[-7, -4], [-14, -7], [9, 4], [24, 6], [66, 14]];
+    const move = (el, x, y, more = "") => (el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${more}`);
+    layers.forEach((l, i) => move(l, -eye.x * depth[i][0], -eye.y * depth[i][1]));
+    irises.forEach((i) => move(i, look.x * 4.4, look.y * 1.8));
+    pupils.forEach((i) => move(i, look.x * 2.6, look.y * 1.4));
+    faces.forEach((f) => move(f, look.x * 5, look.y * 3));
+    move(turn, look.x * 5, Math.max(0, look.y) * 4, ` rotate(${(look.x * 1.7).toFixed(2)}deg)`);
+    const more = Math.abs(aim.x - eye.x) + Math.abs(aim.y - eye.y) + Math.abs(gaze.x - look.x) + Math.abs(gaze.y - look.y) > 0.004;
     drifting = more && root.classList.contains("live") ? requestAnimationFrame(drift) : 0;
+  }
+  // Left alone, he glances around and comes back to you.
+  const idle = () => {
+    if (performance.now() - moved < 4500 || calm.matches) return;
+    const away = Math.abs(gaze.x) < 0.1 && gaze.y > 0;
+    gaze.x = away ? [-0.8, 0.75, -0.5][Math.floor(Math.random() * 3)] : 0;
+    gaze.y = away ? 0 : 0.2;
+    wake();
+  };
+
+  // The storm: one soft flash, then a long wait. Never while a file is open, someone is typing, or motion is reduced.
+  let storm = 0;
+  let calmUntil = 0;
+  function strike() {
+    const busy = calm.matches || !$(".folder").hidden || root.classList.contains("listening") || root.classList.contains("speaking");
+    const wait = calmUntil - performance.now();
+    if (busy || wait > 0) return void (storm = setTimeout(strike, Math.max(2500, wait)));
+    root.dataset.bolt = root.dataset.bolt === "a" ? "b" : "a";
+    root.classList.remove("strike");
+    void root.offsetWidth;
+    root.classList.add("strike");
+    setTimeout(() => sfx.thunder(), 1500);
+    calmUntil = performance.now() + 16000 + Math.random() * 9000;
+    storm = setTimeout(strike, calmUntil - performance.now());
   }
   // film grain, made once
   {
@@ -186,9 +277,15 @@ export function mount(root, lang) {
   label();
   say(w.hello, true);
   let begun = false;
+  let glance = 0;
   return {
     start() {
       root.classList.add("live");
+      clearInterval(glance);
+      clearTimeout(storm);
+      glance = setInterval(idle, 2600);
+      calmUntil = Math.max(calmUntil, performance.now() + 6500);
+      storm = setTimeout(strike, 6500);
       if (!begun) {
         begun = true;
         if (!calm.matches)
@@ -200,7 +297,9 @@ export function mount(root, lang) {
       }
     },
     stop() {
-      root.classList.remove("live");
+      root.classList.remove("live", "strike");
+      clearInterval(glance);
+      clearTimeout(storm);
       say.finish?.();
     },
     keydown(e) {

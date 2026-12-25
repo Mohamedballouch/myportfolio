@@ -5,6 +5,9 @@ A portfolio that opens in a detective’s office. The visitor is the client: the
 ## The experience
 
 - Eight problems, in a client’s own words, each lead to one of the eight projects.
+- Or visitors type the problem in their own words. The page compares those words, in English and French, with a list of clues for each project, then says which words it recognised and pulls that case. A skill from the skills list is confirmed by name. When nothing fits, it says so and offers an email that already holds what they typed.
+- He looks at the visitor, turns his head a little and reads along while they type.
+- Behind the blinds there is a storm: one soft flash at a time, at least sixteen seconds apart, never while a file is open, someone is typing or reduced motion is on.
 - While the answer is spoken, the desk lamp throws a small shadow play about that project on the wall, and its case file lands on the desk.
 - Two more questions cover who Mohamed is and how to get in touch.
 - English/French and light/dark preferences persist locally. Changing language keeps the open file and the answer.
@@ -13,7 +16,7 @@ A portfolio that opens in a detective’s office. The visitor is the client: the
 - Reduced motion shows each answer at once and keeps the scene still. The game pauses when it is off screen.
 - The page below keeps all projects, employers, skills, publications, education and certifications.
 
-The conversation is written by hand; there are no AI inference calls, document uploads or fabricated form submissions. Everything is drawn with SVG and CSS; there are no image or 3D dependencies.
+The conversation is written by hand, and typed problems are matched by simple word comparison inside the page: nothing a visitor types is sent or stored. There are no AI inference calls, document uploads or fabricated form submissions. Everything is drawn with SVG and CSS; there are no image or 3D dependencies.
 
 ## Develop
 
@@ -39,6 +42,7 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `content.js`                 | Canonical bilingual projects, experience, skills, education and publication URLs |
 | `translations.js`            | Page copy in English and French, including the game’s title and opening line     |
 | `game/the-client.js`         | The conversation, the case file and the camera drift                             |
+| `game/listen.js`             | Matches typed words to a case, a skill or a contact card                         |
 | `game/office-art.js`         | The office, the desk and the portrait                                            |
 | `game/office-shadows.js`     | One shadow play per project                                                      |
 | `game/pictures.js`           | The photo clipped to each file                                                   |
@@ -62,12 +66,12 @@ The supplied sources link projects to the GitHub profile. Actions are explicitly
 
 To publish after review:
 
-1. Merge the redesign into `main`.
-2. Set **Settings → Pages → Source** to **GitHub Actions**.
+1. Set **Settings → Pages → Source** to **GitHub Actions**. Do this first: with **Deploy from a branch**, GitHub publishes the unbuilt files as soon as `main` changes.
+2. Merge the redesign into `main`.
 3. Run **Publish portfolio to GitHub Pages** from Actions on `main`.
 
 The publishing workflow is manual and restricted to `main`. Custom-domain DNS settings remain separate.
 
 ## Validation
 
-Checks cover the canonical content, interface completeness in both languages, the facts in every case file, one problem, picture and shadow play per project, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.
+Checks cover the canonical content, interface completeness in both languages, the facts in every case file, typed problems in both languages, one problem, picture and shadow play per project, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.

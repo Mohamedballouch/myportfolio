@@ -15,6 +15,14 @@ export const words = {
     take: "Will you take my case?",
     takeAnswer: "Write to me. Tell me what you’re building.",
     putBack: "Put it back",
+    own: "Or say it in your own words",
+    say: "Tell me",
+    stays: "I only match words. Nothing is sent.",
+    listening: "Go on. I’m listening.",
+    heard: (list) => `You said ${list.map((x) => `“${x}”`).join(" and ")}.`,
+    used: (list) => `I used ${list.join(" and ")} on this one.`,
+    skill: (name, group) => `${name}? It’s in my kit, under “${group}”. What do you need done with it?`,
+    none: "I have no case like that in these files. Write to me about it. I’ve put your words in the email for you.",
     problems: [
       [
         "insurance-rag",
@@ -71,6 +79,14 @@ export const words = {
     take: "Vous prenez mon affaire ?",
     takeAnswer: "Écrivez-moi. Dites-moi ce que vous construisez.",
     putBack: "Le ranger",
+    own: "Ou dites-le avec vos mots",
+    say: "Racontez",
+    stays: "Je compare des mots, rien n’est envoyé.",
+    listening: "Allez-y, je vous écoute.",
+    heard: (list) => `Vous avez dit ${list.map((x) => `« ${x} »`).join(" et ")}.`,
+    used: (list) => `${list.join(" et ")} : je m’en suis servi pour celle-ci.`,
+    skill: (name, group) => `${name} ? Je connais, c’est dans mes compétences « ${group} ». Que voulez-vous en faire ?`,
+    none: "Je n’ai pas d’affaire de ce genre dans ces dossiers. Écrivez-moi pour m’en parler. J’ai déjà mis vos mots dans l’e-mail.",
     problems: [
       [
         "insurance-rag",

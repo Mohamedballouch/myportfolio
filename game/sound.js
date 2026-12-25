@@ -52,6 +52,27 @@ export const sfx = {
     if (v && !ctx) boot(C ?? new AudioContext());
     if (ctx?.resume) v ? ctx.resume() : ctx.suspend?.();
   },
+  thunder() {
+    if (!this.on || !ctx) return;
+    // a low roll that comes and goes
+    const t = ctx.currentTime;
+    const s = ctx.createBufferSource();
+    s.buffer = noise;
+    s.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.setValueAtTime(240, t);
+    f.frequency.exponentialRampToValueAtTime(60, t + 5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.5, t + 0.25);
+    g.gain.linearRampToValueAtTime(0.2, t + 0.9);
+    g.gain.linearRampToValueAtTime(0.42, t + 1.5);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 5.2);
+    s.connect(f).connect(g).connect(out);
+    s.start(t, Math.random());
+    s.stop(t + 5.3);
+  },
   rain(level) {
     if (!ctx) return;
     if (!rain) {

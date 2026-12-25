@@ -47,6 +47,53 @@
 .client .unsaid {
   visibility: hidden;
 }
+/* the visitor's own words, on a slip of paper */
+.client .own {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 10px 12px 10px 14px;
+  background: #f3e2b8;
+  color: #2a1712;
+  box-shadow: 0 8px 16px -6px rgba(0, 0, 0, 0.7);
+}
+.client .own textarea {
+  grid-column: 1 / -1;
+  width: 100%;
+  resize: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0 0 2px;
+  background:
+    linear-gradient(#c9ab78, #c9ab78) 0 22px / 100% 1px no-repeat,
+    linear-gradient(#c9ab78, #c9ab78) 0 46px / 100% 1px no-repeat;
+  color: inherit;
+  font: 700 16px/24px "Courier Prime", monospace;
+  height: 48px;
+}
+.client .own textarea::placeholder {
+  color: #7a4a38;
+  opacity: 1;
+}
+.client .own small {
+  font-size: 14px;
+  line-height: 1.15;
+  color: #6a4030;
+  text-wrap: balance;
+}
+.client .own button {
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 0;
+  background: #a3342a;
+  color: var(--cream);
+  font: 700 18px/1 "Alegreya Sans", sans-serif;
+  cursor: pointer;
+}
+.client .own button:hover {
+  filter: brightness(1.15);
+}
 .client ul {
   margin: 0;
   padding: 0;
@@ -580,9 +627,94 @@
   }
 }
 
+/* the storm behind the blinds: one soft flash */
+.client .bolt,
+.client .flash,
+.client .rim,
+.client .throw {
+  opacity: 0;
+}
+.client[data-bolt="a"] .bolt .b,
+.client[data-bolt="b"] .bolt .a {
+  display: none;
+}
+.client.live.strike .bolt {
+  animation: client-bolt 0.55s ease-out;
+}
+.client.live.strike .flash {
+  --peak: 0.62;
+  animation: client-flash 1.7s ease-out;
+}
+.client.live.strike .rim {
+  --peak: 0.9;
+  animation: client-flash 1.5s ease-out;
+}
+.client.live.strike .throw {
+  --peak: 0.75;
+  animation: client-flash 1.6s ease-out;
+}
+@keyframes client-bolt {
+  0% {
+    opacity: 0;
+  }
+  18%,
+  45% {
+    opacity: 1;
+  }
+}
+@keyframes client-flash {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--peak);
+  }
+}
+.client .drops path {
+  opacity: 0;
+}
+.client.live .drops path {
+  animation: client-drop var(--t) var(--d) cubic-bezier(0.6, 0, 0.9, 0.6) infinite;
+}
+@keyframes client-drop {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  90% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(480px);
+    opacity: 0;
+  }
+}
+.client .you {
+  filter: blur(9px);
+}
+.client .stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 72% 90% at 46% 52%, transparent 52%, rgba(14, 3, 8, 0.62) 100%);
+}
+
 /* life */
-.client .iris {
-  transition: transform 0.12s;
+.client .turn {
+  transform-origin: 800px 372px;
+}
+.client .head {
+  transition: translate 0.4s;
+}
+.client.listening .head {
+  translate: 0 5px;
+}
+.client.listening .brows {
+  transform: translateY(-5px);
+}
+.client .brows {
+  transition: transform 0.3s;
 }
 .client .man {
   transform-origin: 800px 560px;
@@ -790,26 +922,32 @@
 
 @media (min-width: 1101px) {
   .client .talk {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 268px minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
-    gap: 12px 40px;
+    gap: 12px 34px;
     height: auto;
     padding: 18px max(20px, 3.4vw) 20px;
   }
   .client .line {
+    grid-area: 1 / 1 / 2 / 3;
     font-size: clamp(25px, 2.1vw, 34px);
     min-height: 2.4em;
+  }
+  .client .own {
+    grid-area: 2 / 1 / 3 / 2;
+    align-self: center;
+    rotate: -1.2deg;
   }
   .client .ask {
     display: contents;
   }
   .client .ask .many {
-    grid-area: 2 / 1 / 3 / 3;
+    grid-area: 2 / 2 / 3 / 4;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0 26px;
+    gap: 0 20px;
   }
   .client .ask .few {
-    grid-area: 1 / 2 / 2 / 3;
+    grid-area: 1 / 3 / 2 / 4;
     margin: 0;
   }
   .client .many button {
@@ -833,6 +971,32 @@
   }
   .client .sheet p {
     margin-top: 5px;
+  }
+}
+/* one line and a button where there is less room */
+@media (max-width: 1100px) {
+  .client .own {
+    align-self: stretch;
+    flex: none;
+    padding: 6px 6px 6px 14px;
+  }
+  .client .own textarea {
+    grid-column: 1;
+    height: 26px;
+    background: none;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .client .own small {
+    grid-area: 2 / 1;
+    font-size: 13.5px;
+  }
+  .client .own button {
+    grid-area: 1 / 2 / 3 / 3;
+    height: 100%;
+  }
+  .client[data-said="true"] .own {
+    display: none;
   }
 }
 @media (max-width: 1100px) {
@@ -948,6 +1112,9 @@
   }
 }
 @media (max-width: 600px) {
+  .client .own textarea::placeholder {
+    font: 700 17px/24px "Alegreya Sans", sans-serif;
+  }
   /* the list fades at its edge, so it is clear that there is more to scroll to */
   .client .ask .many {
     padding-bottom: 18px;

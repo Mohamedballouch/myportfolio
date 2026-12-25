@@ -76,6 +76,42 @@ test("every project has one problem, one picture and one shadow play", async () 
     for (const lang of languages) assert.ok(!/undefined|NaN/.test(picture(id, lang) + SHADOWS[id]));
 });
 
+test("a problem in the visitor's own words finds the right case, in both languages", async () => {
+  const { listen } = await import("../game/listen.js");
+  const said = {
+    "insurance-rag": ["We can't find anything in our contracts", "Nos documents sont introuvables", "our insurance claims are a mess"],
+    agents: ["I want a chatbot for my employees", "Je voudrais automatiser des tâches", "people keep asking HR the same thing"],
+    churn: ["my customers are leaving", "Nos abonnés résilient", "les clients partent"],
+    archive: ["hours of video recordings", "nos archives vidéo", "déployer un modèle en production"],
+    chart: ["nobody reads our graphs", "Je ne comprends pas ces graphiques"],
+    bertopic: ["thousands of customer reviews", "analyser les avis clients"],
+    electricity: ["forecast energy demand", "prévoir la consommation"],
+    "social-data": ["scrape a website", "récupérer des données des réseaux sociaux"],
+    take: ["are you available?", "Quel est votre tarif ?"],
+    who: ["who are you?", "Qui êtes-vous ?"],
+    none: ["my cat is sick", "mon vélo est cassé", "hello"],
+  };
+  for (const [id, lines] of Object.entries(said)) for (const line of lines) assert.equal(listen(line).id, id, line);
+  assert.equal(listen("  ?! "), null);
+  assert.deepEqual(listen("our contracts").heard, ["contracts"]);
+  // a tool named in one project leads there; any other skill is only confirmed
+  assert.deepEqual(listen("Docker"), { id: "chart", heard: ["Docker"], tool: true });
+  assert.equal(listen("do you know Kubernetes").skill, "Kubernetes");
+});
+
+test("every tool and skill in content.js is understood by name", async () => {
+  const { listen } = await import("../game/listen.js");
+  const { skills } = await import("../content.js");
+  for (const name of [...projects.flatMap((p) => p.tech), ...skills.flatMap((s) => s.items)]) assert.notEqual(listen(name).id, "none", name);
+});
+
+test("what the visitor typed only goes into the draft of their own email", () => {
+  assert.ok(contactHTML("en", "M", "a & b \"c\" <d>").includes("mailto:ballouch.mo@gmail.com?body=a%20%26%20b%20%22c%22%20%3Cd%3E"));
+  assert.ok(!contactHTML("en").includes("body="));
+  const source = readFileSync(new URL("../game/listen.js", import.meta.url), "utf8") + readFileSync(new URL("../game/the-client.js", import.meta.url), "utf8");
+  assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|localStorage/.test(source));
+});
+
 test("numbers in the answers match content.js", async () => {
   const { certifications } = await import("../content.js");
   assert.equal(certifications.length, 9);

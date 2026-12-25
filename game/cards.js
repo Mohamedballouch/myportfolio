@@ -61,9 +61,10 @@ export function jobHTML(company, lang) {
 <ul>${job.bullets.map((b) => `<li>${t(b)}</li>`).join("")}</ul>`;
 }
 
-export function contactHTML(lang, title = words[lang].contact) {
+// note: what the visitor typed, if anything; it only goes into the draft of their own email
+export function contactHTML(lang, title = words[lang].contact, note = "") {
   const w = words[lang];
   return `<h2>${esc(title)}</h2>
-<p>${w.write} <a href="mailto:ballouch.mo@gmail.com">ballouch.mo@gmail.com</a>.</p>
+<p>${w.write} <a href="mailto:ballouch.mo@gmail.com${note ? `?body=${encodeURIComponent(note)}` : ""}">ballouch.mo@gmail.com</a>.</p>
 <p>${w.find} <a href="https://linkedin.com/in/mohamed-ballouch" target="_blank" rel="noopener noreferrer">LinkedIn</a> ${w.and} <a href="https://github.com/Mohamedballouch" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>`;
 }
