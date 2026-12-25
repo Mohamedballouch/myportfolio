@@ -8,7 +8,7 @@
   --signal: #e99b50;
   --soft: #e0e6df;
   --panel: #f4f6f0;
-  font-family: "Space Grotesk", sans-serif;
+  font-family: var(--text);
   scroll-behavior: smooth;
   scroll-padding-top: 40px;
 }
@@ -76,7 +76,8 @@ p {
 h1,
 h2,
 h3 {
-  font-weight: 500;
+  font-family: var(--display);
+  font-weight: var(--display-weight);
 }
 p {
   line-height: 1.65;
@@ -108,9 +109,7 @@ img {
   z-index: 100;
 }
 .eyebrow {
-  font:
-    12px/1.6 "IBM Plex Mono",
-    monospace;
+  font: 12px/1.6 var(--label);
   letter-spacing: 0.05em;
   margin: 0 0 18px;
   color: var(--muted);
@@ -128,9 +127,7 @@ img {
   display: flex;
   align-items: center;
   gap: 12px;
-  font:
-    12px/1.5 "IBM Plex Mono",
-    monospace;
+  font: 12px/1.5 var(--label);
   white-space: nowrap;
 }
 .brand small {
@@ -140,9 +137,7 @@ img {
 }
 .monogram {
   border: 1px solid var(--ink);
-  font:
-    24px "IBM Plex Mono",
-    monospace;
+  font: 24px var(--label);
   letter-spacing: -2px;
   padding: 4px 8px;
 }
@@ -248,9 +243,7 @@ img {
 .work-category {
   position: absolute;
   top: 14px;
-  font:
-    12px "IBM Plex Mono",
-    monospace;
+  font: 12px var(--label);
   color: var(--muted);
 }
 .work-code {
@@ -292,9 +285,7 @@ img {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  font:
-    12px/1.5 "IBM Plex Mono",
-    monospace;
+  font: 12px/1.5 var(--label);
   color: var(--muted);
 }
 .tech-tags span {
@@ -372,9 +363,7 @@ img {
   content: "−";
 }
 .career-date {
-  font:
-    12px "IBM Plex Mono",
-    monospace;
+  font: 12px var(--label);
   color: var(--muted);
   display: block;
   margin-bottom: 10px;
@@ -432,9 +421,7 @@ img {
   color: var(--accent);
 }
 .paper-year {
-  font:
-    13px "IBM Plex Mono",
-    monospace;
+  font: 13px var(--label);
   color: var(--muted);
   padding-top: 6px;
 }
@@ -473,9 +460,7 @@ img {
   line-height: 1.45;
 }
 .credential p {
-  font:
-    12px/1.6 "IBM Plex Mono",
-    monospace;
+  font: 12px/1.6 var(--label);
   color: var(--muted);
   margin: 0;
 }
@@ -490,20 +475,18 @@ img {
   margin-top: 10px;
 }
 .languages {
-  font:
-    12px/1.8 "IBM Plex Mono",
-    monospace;
+  font: 12px/1.8 var(--label);
   margin-top: 24px;
   color: var(--muted);
 }
 .contact-section {
-  background: #313b32;
-  color: #edf1e9;
+  background: var(--night);
+  color: var(--night-ink);
   padding-top: 65px;
   padding-bottom: 65px;
 }
 .contact-section .eyebrow {
-  color: #b1c4c2;
+  color: var(--night-muted);
 }
 .contact-section h2 {
   font-size: clamp(42px, 6.5vw, 84px);
@@ -521,7 +504,7 @@ img {
 .contact-email {
   font-size: clamp(19px, 3vw, 34px);
   letter-spacing: -0.025em;
-  color: #efb575;
+  color: var(--night-accent);
 }
 .contact-bottom > div {
   display: flex;
@@ -535,9 +518,7 @@ img {
   display: flex;
   justify-content: space-between;
   gap: 20px;
-  font:
-    12px/1.6 "IBM Plex Mono",
-    monospace;
+  font: 12px/1.6 var(--label);
   color: var(--muted);
 }
 dialog {

@@ -1,4 +1,4 @@
-import "./computer.js";
+import "./game/stage.js";
 import { copy } from "./translations.js";
 import {
   projects,
@@ -77,10 +77,7 @@ function render() {
   );
   document.querySelector('meta[name="description"]').content = ui.meta;
   document.querySelector('meta[property="og:description"]').content = ui.meta;
-  document.title =
-    language === "fr"
-      ? "Mohamed Ballouch — Ballouch OS"
-      : "Mohamed Ballouch — Ballouch OS";
+  document.title = `Mohamed Ballouch — ${ui.game}`;
   document.querySelector('meta[property="og:title"]').content = document.title;
   $("#work-grid").innerHTML = projects
     .map((p, i) => projectCard(p, i, language, ui))
@@ -130,7 +127,7 @@ function applyTheme() {
       : `Switch to ${theme === "light" ? "dark" : "light"} theme`,
   );
   document.querySelector('meta[name="theme-color"]').content =
-    theme === "light" ? "#efeee8" : "#222824";
+    getComputedStyle(document.documentElement).getPropertyValue("--night");
 }
 function renderDialog() {
   const project = projects.find((p) => p.id === selectedProject);

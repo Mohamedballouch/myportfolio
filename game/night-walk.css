@@ -1,0 +1,471 @@
+/* Night walk: captions in the sky, the little map and the case files */
+.walk {
+  --cream: #f6ebc4;
+  --night: #0a1d25;
+  --red: #cf4430;
+  background: #0a2531;
+  color: var(--cream);
+  font: 17px/1.5 "Atkinson Hyperlegible", system-ui, sans-serif;
+  overflow: hidden;
+  touch-action: manipulation;
+  outline: 0;
+  cursor: pointer;
+}
+.walk canvas {
+  image-rendering: pixelated;
+}
+.walk .world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+}
+.walk h1,
+.walk h2 {
+  font-family: "Jersey 10", "Atkinson Hyperlegible", sans-serif;
+  font-weight: 400;
+  line-height: 0.92;
+  margin: 0;
+  letter-spacing: 0.005em;
+  text-wrap: balance;
+}
+.walk .skyline,
+.walk .marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.walk .cap {
+  position: absolute;
+  left: 0;
+  top: clamp(18px, 4.4vh, 46px);
+  will-change: transform;
+}
+.walk .cap {
+  text-shadow:
+    0 2px 0 rgba(12, 28, 38, 0.6),
+    0 0 7px rgba(12, 28, 38, 0.75),
+    0 0 16px rgba(12, 28, 38, 0.6);
+  transition: color 0.4s;
+}
+.walk[data-hour="dawn"] .cap {
+  color: #10303a;
+  text-shadow: none;
+}
+.walk .cap h1 {
+  font-size: clamp(48px, min(7.4vw, 11.5vh), 92px);
+  line-height: 0.76;
+  margin-top: 0.08em;
+}
+/* sized with the street, so a caption stays clear of the roof signs below it */
+.walk .cap h2 {
+  font-size: clamp(30px, calc(var(--s) * 11), 48px);
+  line-height: 0.82;
+}
+.walk .cap p {
+  margin: 12px 0 0;
+  text-wrap: pretty;
+}
+.walk .cap:not(.first) p {
+  max-width: 28em;
+}
+.walk .cap.first p {
+  margin-top: 20px;
+  font-size: 18px;
+  max-width: 25em;
+}
+
+.walk[data-pinned="true"] .cap {
+  left: 16px;
+  opacity: 0;
+  transition:
+    opacity 0.25s steps(4),
+    color 0.4s;
+}
+.walk[data-pinned="true"] .cap.now {
+  opacity: 1;
+}
+
+.walk .mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--night);
+  font: 400 24px/1 "Jersey 10", sans-serif;
+  pointer-events: auto;
+  cursor: pointer;
+  /* the button covers its window or door */
+  width: calc(var(--s) * 24);
+  height: calc(var(--s) * 34);
+  margin-left: calc(var(--s) * -12);
+}
+.walk .mark span {
+  position: absolute;
+  bottom: calc(100% + var(--s) * 2);
+  left: 50%;
+  transform: translateX(-50%) scale(0.6);
+  pointer-events: none;
+  opacity: 0;
+  padding: 9px 14px 10px;
+  background: var(--cream);
+  white-space: nowrap;
+  transition:
+    transform 0.16s steps(4),
+    opacity 0.1s;
+  box-shadow: 0 var(--s) 0 rgba(6, 18, 23, 0.55);
+}
+.walk .mark span::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--s) * -1);
+  width: calc(var(--s) * 2);
+  height: var(--s);
+  margin-left: calc(var(--s) * -1);
+  background: var(--cream);
+}
+.walk .mark.near span,
+.walk .mark:hover span {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+.walk[data-open="true"] .mark span {
+  opacity: 0;
+}
+.walk .mark.phone span {
+  background: var(--red);
+  color: #fff6dc;
+}
+.walk .mark.phone span::after {
+  background: var(--red);
+}
+
+.walk .hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 max(16px, 3vw) 18px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 760px) auto;
+  justify-content: center;
+  align-items: end;
+  gap: 0 18px;
+  pointer-events: none;
+}
+.walk .hud > * {
+  pointer-events: auto;
+}
+.walk .key {
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border: 0;
+  background: var(--cream);
+  color: var(--night);
+  box-shadow: 0 6px 0 #8f8b63;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: pointer;
+}
+.walk .key:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #8f8b63;
+}
+.walk .key svg {
+  width: 26px;
+  height: 26px;
+  display: block;
+  margin: auto;
+  fill: currentColor;
+}
+.walk .map {
+  position: relative;
+  padding-bottom: 26px;
+}
+.walk .map > canvas:first-child {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: rgba(8, 28, 36, 0.86);
+  image-rendering: auto;
+}
+.walk .me {
+  position: absolute;
+  bottom: 24px;
+  width: 34px;
+  height: 40px;
+  margin-left: -16px;
+  pointer-events: none;
+  z-index: 1;
+}
+.walk .places button {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  cursor: pointer;
+}
+.walk .places button:hover {
+  background: rgba(255, 246, 208, 0.16);
+}
+.walk .places b {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  font: 400 21px/24px "Jersey 10", sans-serif;
+  white-space: nowrap;
+}
+.walk .tally {
+  position: absolute;
+  right: max(16px, 3vw);
+  bottom: 22px;
+  margin: 0;
+  font: 400 24px/1 "Jersey 10", sans-serif;
+}
+.walk .tally b {
+  font-weight: 400;
+  color: #ffb587;
+}
+@media (max-width: 1430px) {
+  .walk .tally {
+    bottom: calc(100% + 8px);
+  }
+}
+
+.walk .panel {
+  position: absolute;
+  z-index: 3;
+  right: max(16px, 3vw);
+  top: 24px;
+  bottom: 24px;
+  width: min(460px, calc(100% - 32px));
+  overflow: auto;
+  background: #f3e6bd;
+  color: #14222a;
+  cursor: default;
+  box-shadow:
+    0 0 0 4px #14222a,
+    0 0 0 8px #f3e6bd,
+    14px 14px 0 4px rgba(6, 18, 23, 0.55);
+  animation: walk-in 0.24s steps(6);
+  overscroll-behavior: contain;
+}
+@keyframes walk-in {
+  from {
+    transform: translateY(36px);
+    opacity: 0;
+  }
+}
+.walk .film {
+  display: block;
+  width: calc(100% + 60px);
+  margin: -28px -30px 22px;
+  aspect-ratio: 16 / 9;
+  border-bottom: 4px solid #14222a;
+}
+.walk .paper {
+  padding: 28px 30px 26px;
+}
+.walk .paper h2 {
+  font-size: 46px;
+  outline: 0;
+}
+.walk .paper h3 {
+  font: 400 27px/1 "Jersey 10", sans-serif;
+  margin: 22px 0 6px;
+}
+.walk .paper p {
+  margin: 12px 0 0;
+}
+.walk .paper .where {
+  color: #4a5a55;
+}
+.walk .paper ul {
+  margin: 0;
+  padding: 0 0 0 20px;
+}
+.walk .paper h2 + ul,
+.walk .paper .where + ul {
+  margin-top: 16px;
+}
+.walk .paper li + li {
+  margin-top: 8px;
+}
+.walk .paper a {
+  color: #8a2a22;
+  text-underline-offset: 3px;
+}
+.walk .stamp {
+  display: inline-block;
+  font: 400 26px/1 "Jersey 10", sans-serif;
+  color: #1f6a52;
+  border: 3px solid;
+  padding: 4px 10px 5px;
+}
+.walk .stamp.open {
+  color: #a8321f;
+}
+.walk .tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.walk .tools span {
+  background: #14222a;
+  color: #f3e6bd;
+  padding: 3px 9px 4px;
+  font-size: 15px;
+}
+.walk .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+.walk .row button {
+  font: 400 25px/1 "Jersey 10", sans-serif;
+  min-height: 48px;
+  padding: 4px 18px 6px;
+  border: 0;
+  background: #14222a;
+  color: #f3e6bd;
+  cursor: pointer;
+}
+.walk .row button + button {
+  background: #a8321f;
+  color: #fff6dc;
+}
+.walk .row button:hover {
+  filter: brightness(1.18);
+}
+.walk :focus-visible {
+  outline: 3px solid #ee7a50;
+  outline-offset: 3px;
+}
+.walk:focus-visible {
+  outline: 0;
+}
+
+.walk[data-pinned="true"] .places b {
+  font-size: 17px;
+}
+/* small phones: roofs reach the captions, so the words get their own backing */
+@media (max-width: 600px) and (max-height: 700px) {
+  .walk[data-pinned="true"] .cap:not(.first) {
+    left: 12px;
+    top: 12px;
+    padding: 8px 12px 10px;
+    background: rgba(10, 29, 37, 0.88);
+    color: var(--cream);
+    text-shadow: none;
+  }
+  .walk .cap.first {
+    top: 10px;
+  }
+  .walk .cap.first p {
+    margin-top: 8px;
+    font-size: 16px;
+    line-height: 1.35;
+  }
+  .walk[data-pinned="true"] .cap:not(.first) p {
+    margin-top: 6px;
+    font-size: 16px;
+    line-height: 1.35;
+  }
+}
+@media (max-height: 480px) {
+  .walk .cap p,
+  .walk .tally {
+    display: none;
+  }
+  .walk .cap {
+    top: 12px;
+  }
+  .walk .cap h1 {
+    font-size: 38px;
+  }
+  .walk .cap h2 {
+    width: max-content;
+    max-width: 100%;
+    padding: 4px 10px 6px;
+    background: var(--night);
+    color: var(--cream);
+    font-size: 25px;
+    text-shadow: none;
+  }
+  .walk .film {
+    float: right;
+    width: 46%;
+    margin: 0 0 12px 16px;
+    border: 3px solid #14222a;
+  }
+}
+.walk[data-tall="true"] .tally {
+  position: static;
+  align-self: center;
+  justify-self: center;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 22px;
+}
+.walk[data-tall="true"] .hud {
+  grid-template-columns: auto 1fr auto;
+  gap: 14px 8px;
+  padding-bottom: 16px;
+}
+.walk[data-tall="true"] .map {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  padding-bottom: 0;
+}
+.walk[data-tall="true"] .me {
+  bottom: -2px;
+  width: 26px;
+  height: 30px;
+  margin-left: -13px;
+}
+.walk[data-tall="true"] .places b {
+  display: none;
+}
+.walk[data-tall="true"] .key {
+  width: 76px;
+  height: 60px;
+}
+.walk[data-tall="true"] .key[data-hold="1"] {
+  justify-self: end;
+}
+.walk[data-tall="true"] .panel {
+  left: 12px;
+  right: 12px;
+  width: auto;
+  top: auto;
+  bottom: 12px;
+  max-height: 72%;
+}
+.walk[data-tall="true"] .paper {
+  padding: 22px 20px 20px;
+}
+.walk[data-tall="true"] .film {
+  width: calc(100% + 40px);
+  margin: -22px -20px 18px;
+}
+.walk[data-tall="true"] .paper h2 {
+  font-size: 38px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .walk *,
+  .walk *::before,
+  .walk *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
