@@ -294,6 +294,7 @@
   max-width: none;
 }
 .dark[data-room="wide"] h1 {
+  flex: none;
   white-space: nowrap;
 }
 .dark[data-room="wide"] header p {

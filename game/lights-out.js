@@ -111,7 +111,7 @@ export function mount(root, lang) {
       name.classList.toggle("show", Boolean(best));
       if (best) name.textContent = title(best.id);
     }
-    if (best) name.style.transform = `translate(-50%, 0) translate3d(${Math.max(96, Math.min(vw - 96, best.cx))}px,${best.foot + 6}px,0)`;
+    if (best) name.style.transform = `translate(-50%, 0) translate3d(${Math.max(96, Math.min(vw - 96, best.cx))}px,${Math.min(best.foot + 6, vh - $(".bar").offsetHeight - name.offsetHeight - 6)}px,0)`;
     const seen = on || Math.hypot(kitty.x - torch.x, kitty.y - torch.y) < R * 0.9;
     $(".eyes").classList.toggle("off", seen);
   }
