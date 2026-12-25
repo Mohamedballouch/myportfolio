@@ -80,7 +80,15 @@ export const desktopCopy = {
     },
     languagesLabel: "Languages",
     terminal: "Terminal",
-    labDisk: ["04 / RESEARCH", "An agent, learning.", "Toy microgrid"],
+    gameDisk: ["04 / GAME", "Hands off.", "One button"],
+    gameName: "Hands off",
+    playGame: {
+      screen: "Play Hands off ▸",
+      lost: "Get the cursor back ▸",
+      home: "Play Hands off again ▸",
+    },
+    cursorFell:
+      "The cursor fell out of the screen. It is somewhere under the keyboard.",
     watchLearn: "Watch an agent learn ▸",
     lab: {
       name: "Learning lab",
@@ -221,11 +229,15 @@ export const desktopCopy = {
     },
     languagesLabel: "Langues",
     terminal: "Terminal",
-    labDisk: [
-      "04 / RECHERCHE",
-      "Un agent qui apprend.",
-      "Micro-réseau miniature",
-    ],
+    gameDisk: ["04 / JEU", "Bas les pattes.", "Un seul bouton"],
+    gameName: "Bas les pattes",
+    playGame: {
+      screen: "Jouer à Bas les pattes ▸",
+      lost: "Rattraper le curseur ▸",
+      home: "Rejouer à Bas les pattes ▸",
+    },
+    cursorFell:
+      "Le curseur est tombé de l’écran. Il est quelque part sous le clavier.",
     watchLearn: "Voir un agent apprendre ▸",
     lab: {
       name: "Labo d’apprentissage",

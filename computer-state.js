@@ -16,6 +16,7 @@ export function createDesktopState() {
     page: 0,
     focused: false,
     closed: false,
+    cursor: "screen", // "screen", then "lost" under the keyboard, then "home"
     activity: null,
     revision: 0,
   };

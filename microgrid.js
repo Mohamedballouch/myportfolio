@@ -152,7 +152,7 @@ export function runDay(plant, choose) {
 }
 
 // Small, fast, seedable generator (mulberry32) so a lesson can be replayed.
-function seededRandom(seed) {
+export function seededRandom(seed) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;

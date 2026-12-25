@@ -33,6 +33,7 @@ export const copy = {
       "Research into learning, forecasting, and the coordination of real industrial systems.",
     labInvite:
       "See the idea at toy scale: watch an agent learn on the computer ↑",
+    gameInvite: "Or teach one yourself, with a single word ↑",
     educationTitle: "Education",
     certificationsTitle: "Certifications",
     languages: "Arabic & Amazigh · Native / English & French · Proficient",
@@ -87,6 +88,7 @@ export const copy = {
       "Des travaux sur l’apprentissage, la prévision et la coordination de systèmes industriels réels.",
     labInvite:
       "L’idée en miniature : regardez un agent apprendre sur l’ordinateur ↑",
+    gameInvite: "Ou apprenez-lui vous-même, avec un seul mot ↑",
     educationTitle: "Formation",
     certificationsTitle: "Certifications",
     languages:

@@ -13,13 +13,9 @@ import {
 } from "./computer-state.js";
 import { createTerminalUI } from "./terminal-ui.js";
 import { createLab } from "./lab.js";
-
-// The keyboard under the screen, row by row. French visitors get AZERTY.
-const KEY_ROWS = {
-  en: ["qwertyuiop", "asdfghjkl-", "zxcvbnm/.⌫", "? ⏎"],
-  fr: ["azertyuiop", "qsdfghjklm", "wxcvbn/.-⌫", "? ⏎"],
-};
-const KEY_NAMES = { "⌫": "Backspace", "⏎": "Enter" };
+import { createHandsOff, hasWonHandsOff } from "./hands-off-ui.js";
+import { createEscape } from "./cursor-escape.js";
+import { KEY_ROWS, KEY_NAMES } from "./keyboard.js";
 
 const root = document.getElementById("ballouch-computer");
 if (root) {
@@ -45,6 +41,24 @@ if (root) {
     reducedMotion: () => motion.matches,
     announce: status,
   });
+  const game = createHandsOff({
+    root,
+    language,
+    reducedMotion: () => motion.matches,
+    onLeave: leaveGame,
+    onWin: () => (state.cursor = "home"),
+  });
+  const escape = createEscape({
+    root,
+    reducedMotion: () => motion.matches,
+    isIdle: () =>
+      !game.active &&
+      !state.activity &&
+      !state.closed &&
+      state.view !== "terminal",
+    onFall: cursorFell,
+  });
+  let gameTrigger = null; // where focus returns when the game is left
   const mainParts = [
     ...root.querySelectorAll(".bos-menu, .bos-desktop, .bos-taskbar"),
   ];
@@ -61,12 +75,15 @@ if (root) {
         : state.view === "lab"
           ? lab.status()
           : state.view === "home"
-            ? ui.ready
+            ? state.cursor === "lost"
+              ? ui.cursorFell
+              : ui.ready
             : ui.desktopReady;
   }
   function stop({ restoreFocus = true } = {}) {
     cancelActivity(state);
     lab.pause({ quiet: true });
+    game.pause();
     timers.forEach(clearTimeout);
     timers = [];
     flight?.cancel();
@@ -76,7 +93,7 @@ if (root) {
     const inBoot = $(".bos-boot").contains(document.activeElement);
     $(".bos-boot").hidden = true;
     mainParts.forEach((element) => {
-      element.inert = false;
+      element.inert = game.active;
     });
     root.dataset.reading = "false";
     if (restoreFocus && inBoot && bootReturn?.isConnected)
@@ -104,13 +121,65 @@ if (root) {
       if (wantsFocus) $("#os-window-heading").focus({ preventScroll: true });
     }
   }
+  // The greeting's cursor has just left the screen. The window stays as it is,
+  // so nothing moves under a visitor who is reading or about to click.
+  function cursorFell() {
+    state.cursor = "lost";
+    $(".bos-cursor").dataset.cursor = "lost";
+    $('.bos-window-content [data-open="game"]').textContent =
+      words().playGame.lost;
+    status(readyStatus());
+  }
+  // The game is not a window: it takes over the whole computer.
+  function play(trigger) {
+    if (game.active) return;
+    stop({ restoreFocus: false });
+    escape.rest();
+    if (state.cursor === "screen") state.cursor = "lost";
+    root.dataset.focused = "false"; // the expanded screen hides the keyboard
+    gameTrigger = trigger ?? document.activeElement;
+    mainParts.forEach((element) => {
+      element.inert = true;
+    });
+    game.start();
+  }
+  function endGame() {
+    if (!game.active) return;
+    game.stop();
+    mainParts.forEach((element) => {
+      element.inert = false;
+    });
+    root.dataset.focused = String(state.focused);
+    if (state.cursor === "lost") escape.roam();
+  }
+  function leaveGame(view = null, { follow = false } = {}) {
+    endGame();
+    if (view) {
+      open(view);
+      return;
+    }
+    render();
+    if (follow) return; // the visitor is following a link down the page
+    // Back to what started the game, or to its entry in the open window.
+    const known = gameTrigger?.isConnected && gameTrigger !== document.body;
+    const entry = !state.closed && $('.bos-window-content [data-open="game"]');
+    (known ? gameTrigger : entry || $(".bos-icons button")).focus({
+      preventScroll: true,
+    });
+  }
   function open(view, { focus = true } = {}) {
+    if (view === "game") {
+      play();
+      return;
+    }
     if (!ids.includes(view) && !APPS.includes(view)) return;
+    endGame();
     stop({ restoreFocus: false });
     navigateDesktop(state, view, ids);
     render({ focus });
   }
   function closeWindow() {
+    endGame();
     stop();
     state.closed = true;
     $(".bos-window").hidden = true;
@@ -181,20 +250,21 @@ if (root) {
       disk.querySelector("strong").textContent = labels[1];
       disk.querySelector("em").textContent = labels[2];
     }
-    const labDisk = root.querySelector('.bos-disk[data-os-disk="lab"]');
-    labDisk.setAttribute("aria-label", `${ui.insertLabel}: ${ui.lab.name}`);
-    labDisk.querySelector("small").textContent = ui.labDisk[0];
-    labDisk.querySelector("strong").textContent = ui.labDisk[1];
-    labDisk.querySelector("em").textContent = ui.labDisk[2];
+    const gameDisk = root.querySelector('.bos-disk[data-os-disk="game"]');
+    gameDisk.setAttribute("aria-label", `${ui.insertLabel}: ${ui.gameName}`);
+    gameDisk.querySelector("small").textContent = ui.gameDisk[0];
+    gameDisk.querySelector("strong").textContent = ui.gameDisk[1];
+    gameDisk.querySelector("em").textContent = ui.gameDisk[2];
     buildKeyboard();
+    game.localize();
     $(".bos-focus").textContent = state.focused ? ui.unfocus : ui.focus;
     render();
   }
-  // Loads a project disk, or the lab disk when `id` is "lab".
+  // Loads a project disk, or the game disk when `id` is "game".
   function loadDisk(id, trigger) {
     const project = projects.find((p) => p.id === id);
-    if (!project && id !== "lab") return;
-    const title = project ? project.title[language()] : words().lab.name;
+    if (!project && id !== "game") return;
+    const title = project ? project.title[language()] : words().gameName;
     stop();
     const revision = beginActivity(state, "disk", id);
     root.dataset.reading = "true";
@@ -203,6 +273,10 @@ if (root) {
       const activity = completeActivity(state, revision);
       if (!activity || !root.isConnected) return;
       root.dataset.reading = "false";
+      if (activity.target === "game") {
+        play(trigger);
+        return;
+      }
       navigateDesktop(state, activity.target, ids);
       render({ focus: document.activeElement === trigger });
     };
@@ -269,6 +343,7 @@ if (root) {
     );
   }
   function boot() {
+    endGame();
     stop();
     if (motion.matches) {
       open("home", { focus: false });
@@ -364,6 +439,10 @@ if (root) {
   listen($(".bos-key-rows"), "click", (event) => {
     const key = event.target.closest("span[data-key]");
     if (!key) return;
+    if (key.classList.contains("is-lump")) {
+      play();
+      return;
+    }
     if (state.view !== "terminal" || state.closed) open("terminal");
     terminal.type(key.dataset.key);
   });
@@ -373,7 +452,8 @@ if (root) {
   function settle() {
     const pending = state.activity;
     stop();
-    if (pending) {
+    if (pending?.target === "game") play();
+    else if (pending) {
       navigateDesktop(state, pending.target, ids);
       render();
     }
@@ -385,8 +465,10 @@ if (root) {
     if (document.hidden) settle();
   });
   function dispose() {
+    endGame();
     stop({ restoreFocus: false });
     keyTimers.forEach(clearTimeout);
+    escape.dispose();
     events.abort();
     observer.disconnect();
   }
@@ -398,5 +480,8 @@ if (root) {
     if (!root.isConnected) dispose();
   });
   observer.observe(document.body, { childList: true, subtree: true });
+  if (hasWonHandsOff()) state.cursor = "home";
+  else if (motion.matches) state.cursor = "lost";
   localize();
+  if (state.cursor === "screen") escape.wait();
 }

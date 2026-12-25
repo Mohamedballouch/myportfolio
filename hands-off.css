@@ -1,0 +1,750 @@
+/* Hands Off: the game takes over the CRT and the keyboard under it.
+   Orange is the cursor and what it believes. Brown is coffee. */
+#ballouch-computer .bos-keyboard {
+  --ho-cursor: #e2812f;
+  --ho-belief: #a94e12;
+  --ho-coffee: #5d3b26;
+}
+#ballouch-computer[data-playing="true"] .bos-library,
+#ballouch-computer[data-playing="true"] .bos-stand,
+#ballouch-computer[data-playing="true"] .bos-base,
+#ballouch-computer[data-playing="true"] .bos-function-keys,
+#ballouch-computer[data-playing="true"] .bos-key-rows,
+#ballouch-computer[data-playing="true"] .bos-menu,
+#ballouch-computer[data-playing="true"] .bos-desktop,
+#ballouch-computer[data-playing="true"] .bos-taskbar,
+#ballouch-computer[data-playing="true"] .bos-focus {
+  display: none;
+}
+#ballouch-computer[data-playing="true"] .bos-stage {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1000px;
+  margin-inline: auto;
+}
+#ballouch-computer[data-playing="true"] .bos-machine {
+  scroll-margin-top: 12px;
+}
+#ballouch-computer[data-playing="true"] .bos-monitor {
+  padding: 18px 20px 10px;
+}
+#ballouch-computer[data-playing="true"] .bos-hardware-bar {
+  padding-top: 8px;
+}
+/* The story is in the flow, so the screen grows if the text needs it. */
+#ballouch-computer[data-playing="true"] .bos-screen {
+  display: grid;
+  min-height: clamp(256px, 35svh, 310px);
+}
+#ballouch-computer[data-playing="true"] .bos-keyboard {
+  margin: 20px 8px 0 0;
+  padding: 14px;
+  transform: rotateX(12deg);
+}
+
+/* ---- The story, on the CRT ---- */
+#ballouch-computer .ho-screen {
+  position: relative;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 18px 16px;
+  color: var(--bos-phosphor);
+  background: var(--bos-screen);
+  transition: background-color 0.6s;
+}
+#ballouch-computer .ho-screen[data-mode="asleep"] {
+  background: #0c1a18;
+}
+#ballouch-computer .ho-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #b9dba840;
+  font-size: 13px;
+}
+#ballouch-computer .ho-bar strong {
+  font-weight: 500;
+}
+#ballouch-computer .ho-board {
+  color: var(--bos-screen-dim);
+}
+#ballouch-computer .ho-lamps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#ballouch-computer .ho-lamps b {
+  margin-right: 4px;
+  font-weight: 400;
+}
+#ballouch-computer .ho-lamps i {
+  width: 11px;
+  height: 11px;
+  background: #e99b50;
+  border: 1px solid #e99b50;
+  border-radius: 50%;
+  box-shadow: 0 0 7px #e99b5080;
+}
+#ballouch-computer .ho-lamps i.is-spent {
+  background: transparent;
+  border-color: var(--bos-screen-dim);
+  box-shadow: none;
+}
+#ballouch-computer .ho-tools {
+  display: flex;
+  gap: 4px 14px;
+  margin-left: auto;
+}
+#ballouch-computer .ho-tools button {
+  min-height: 32px;
+  padding: 4px 2px;
+  color: var(--bos-phosphor);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#ballouch-computer .ho-story {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: 8px;
+}
+#ballouch-computer .ho-prompt {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+  margin: 0 0 6px;
+  color: var(--bos-screen-dim);
+  font-size: 15px;
+  line-height: 22px;
+  white-space: pre;
+}
+#ballouch-computer .ho-screen[data-mode="title"] .ho-prompt {
+  display: none;
+}
+#ballouch-computer .ho-typed {
+  color: var(--bos-phosphor);
+}
+#ballouch-computer .ho-screen[data-mode="passed"] .ho-typed {
+  clip-path: inset(0 0 0 0);
+  animation: ho-type 0.5s 0.6s steps(18) backwards;
+}
+@keyframes ho-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+/* Where the cursor should be. */
+#ballouch-computer .ho-hole {
+  width: 11px;
+  height: 19px;
+  margin-left: 3px;
+  border: 1px dashed var(--bos-screen-dim);
+}
+#ballouch-computer .ho-hole.is-home {
+  background: #e99b50;
+  border: 1px solid #e99b50;
+  box-shadow: 0 0 9px #e99b5099;
+}
+#ballouch-computer .ho-story h2 {
+  margin: 0 0 6px;
+  color: var(--bos-phosphor);
+  font:
+    500 clamp(28px, 4.4vw, 44px) / 1.05 "Space Grotesk",
+    sans-serif;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+#ballouch-computer .ho-story h2:focus-visible {
+  outline-offset: 6px;
+}
+#ballouch-computer .ho-screen[data-mode="exam"] h2,
+#ballouch-computer .ho-screen[data-mode="title"] h2 {
+  font-size: clamp(44px, 9.4vw, 92px);
+  line-height: 0.95;
+  letter-spacing: -0.065em;
+}
+#ballouch-computer .ho-screen[data-mode="won"] h2 {
+  font-size: clamp(25px, 3.6vw, 36px);
+}
+#ballouch-computer .ho-said p {
+  max-width: 68ch;
+  min-height: 3em;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+#ballouch-computer .ho-screen[data-mode="won"] .ho-said p {
+  font-size: 13px;
+}
+#ballouch-computer .ho-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+#ballouch-computer .ho-link {
+  min-height: 32px;
+  padding: 5px 0;
+  color: var(--bos-phosphor);
+  background: transparent;
+  border: 0;
+  font:
+    13px/1.6 "IBM Plex Mono",
+    monospace;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* Its eyes, in the dark. They look where it goes. */
+#ballouch-computer .ho-eyes {
+  --look-x: 0;
+  --look-y: 0;
+  position: absolute;
+  top: calc(50% + 20px);
+  right: 5%;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  height: 78px;
+  transform: translateY(-50%);
+}
+#ballouch-computer .ho-eyes i {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 66px;
+  background: #e99b50;
+  border-radius: 7px;
+  box-shadow: 0 0 26px #e99b5055;
+  transition:
+    height 0.2s,
+    transform 0.2s;
+}
+#ballouch-computer .ho-eyes i::after {
+  content: "";
+  width: 17px;
+  height: 25px;
+  background: var(--bos-screen);
+  border-radius: 3px;
+  transform: translate(calc(var(--look-x) * 11px), calc(var(--look-y) * 16px));
+  transition: transform 0.12s;
+}
+#ballouch-computer .ho-screen[data-mode="asleep"] .ho-eyes i {
+  height: 7px;
+}
+#ballouch-computer .ho-screen[data-mode="asleep"] .ho-eyes i::after {
+  display: none;
+}
+#ballouch-computer
+  .ho-screen:is([data-mode="lost"], [data-mode="out"])
+  .ho-eyes
+  i {
+  height: 74px;
+  transform: rotate(-7deg);
+}
+#ballouch-computer
+  .ho-screen:is([data-mode="lost"], [data-mode="out"])
+  .ho-eyes
+  i
+  + i {
+  transform: rotate(7deg);
+}
+#ballouch-computer
+  .ho-screen:is([data-mode="lost"], [data-mode="out"])
+  .ho-eyes
+  i::after {
+  width: 11px;
+  height: 13px;
+}
+/* Home, or hearing yes: it beams. */
+#ballouch-computer
+  .ho-screen:is([data-mode="passed"], [data-mode="won"])
+  .ho-eyes
+  i {
+  place-items: end center;
+  height: 34px;
+  border-radius: 24px 24px 0 0;
+}
+#ballouch-computer
+  .ho-screen:is([data-mode="passed"], [data-mode="won"])
+  .ho-eyes
+  i::after {
+  width: 22px;
+  height: 20px;
+  border-radius: 12px 12px 0 0;
+  transform: none;
+}
+#ballouch-computer .ho-eyes.is-glad i {
+  animation: ho-glad 0.5s;
+}
+@keyframes ho-glad {
+  30% {
+    transform: translateY(-10px) scaleY(0.55);
+  }
+}
+#ballouch-computer .ho-screen.is-refusing h2 {
+  animation: ho-refuse 0.32s;
+}
+@keyframes ho-refuse {
+  25% {
+    transform: translateX(-7px);
+  }
+  75% {
+    transform: translateX(7px);
+  }
+}
+
+/* ---- The board, on the keyboard ---- */
+#ballouch-computer .ho-keyboard {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 8px 6px;
+  perspective: 900px;
+}
+#ballouch-computer .ho-key {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(42px, 7.4svh, 58px);
+  color: var(--bos-key-ink);
+  background: linear-gradient(#efecdf, var(--bos-key));
+  border: 1px solid var(--bos-case-edge);
+  border-radius: 5px;
+  box-shadow:
+    0 4px 0 var(--bos-case-edge),
+    inset 0 1px 0 #fff9;
+  user-select: none;
+  transition:
+    transform 0.13s ease-out,
+    box-shadow 0.13s ease-out,
+    filter 0.5s;
+}
+#ballouch-computer .ho-key b {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  font:
+    12px/1 "IBM Plex Mono",
+    monospace;
+  text-transform: uppercase;
+}
+/* What it believes: which way a yes is, and how sure it feels. */
+#ballouch-computer .ho-key i {
+  color: var(--ho-belief);
+  font:
+    600 27px/1 "IBM Plex Mono",
+    monospace;
+  opacity: 0;
+  transform: rotate(var(--turn, 0deg));
+}
+#ballouch-computer .ho-key.has-arrow i {
+  opacity: var(--sure, 1);
+}
+#ballouch-computer .ho-key.has-arrow.is-new i {
+  animation: ho-learn 0.55s var(--wave, 0ms) backwards
+    cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+#ballouch-computer .ho-key.has-arrow.is-new::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--ho-cursor);
+  opacity: 0;
+  animation: ho-ripple 0.7s var(--wave, 0ms);
+}
+@keyframes ho-learn {
+  from {
+    opacity: 0;
+    transform: rotate(var(--turn)) scale(0.2);
+  }
+}
+@keyframes ho-ripple {
+  30% {
+    opacity: 1;
+  }
+}
+#ballouch-computer .ho-key em {
+  position: absolute;
+  top: 3px;
+  right: 7px;
+  display: none;
+  color: #2f6b45;
+  font:
+    15px/1 "IBM Plex Mono",
+    monospace;
+  font-style: normal;
+}
+#ballouch-computer .ho-key.has-flag em {
+  display: block;
+}
+/* A yes was heard here, more or less clearly. */
+#ballouch-computer .ho-key::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  left: 8px;
+  height: 3px;
+  background: var(--ho-cursor);
+  border-radius: 2px;
+  opacity: 0;
+}
+#ballouch-computer .ho-key.is-heard::after {
+  opacity: var(--heard, 1);
+}
+#ballouch-computer .ho-key.is-stuck {
+  color: #e8d6c288;
+  background:
+    radial-gradient(ellipse at 28% 34%, #8a6144 0 12%, transparent 46%),
+    linear-gradient(160deg, #6d482f, var(--ho-coffee));
+  border-color: #452a1a;
+  box-shadow: inset 0 3px 6px #0006;
+  transform: translateY(4px);
+}
+#ballouch-computer .ho-key.is-stuck i,
+#ballouch-computer .ho-key.is-stuck em {
+  display: none;
+}
+#ballouch-computer .ho-key.is-pouring {
+  animation: ho-pour 0.9s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes ho-pour {
+  from {
+    background-color: var(--bos-key);
+    transform: scale(1.35);
+  }
+}
+
+/* The cursor is never drawn under the keys. You see the key it is lifting,
+   the light leaking out and a pair of legs. */
+#ballouch-computer .ho-key.is-up {
+  z-index: 3;
+  transform: translateY(-11px) rotate(var(--lean, 0deg));
+  box-shadow:
+    0 4px 0 var(--bos-case-edge),
+    0 15px 15px 1px #e2812fd9,
+    inset 0 1px 0 #fff9;
+}
+#ballouch-computer .ho-key.is-up::before {
+  content: "";
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  width: 22px;
+  height: 10px;
+  margin-left: -11px;
+  background:
+    linear-gradient(var(--ho-belief) 0 0) 3px 0 / 4px 100% no-repeat,
+    linear-gradient(var(--ho-belief) 0 0) 15px 0 / 4px 100% no-repeat;
+  animation: ho-legs 0.24s steps(2) infinite;
+}
+@keyframes ho-legs {
+  50% {
+    background-size:
+      4px 55%,
+      4px 100%;
+  }
+}
+/* Standing still, it looks at you. */
+#ballouch-computer .ho-key.is-looking::before {
+  height: 12px;
+  background:
+    radial-gradient(circle at 6px 5px, #fff 0 2.6px, transparent 3px),
+    radial-gradient(circle at 16px 5px, #fff 0 2.6px, transparent 3px),
+    linear-gradient(#3a2110 0 0) 0 0 / 100% 100% no-repeat;
+  border-radius: 0 0 5px 5px;
+  animation: none;
+}
+#ballouch-computer .ho-key.is-guess i {
+  opacity: 1;
+  color: var(--bos-key-ink);
+  font-size: 0;
+  transform: none;
+}
+#ballouch-computer .ho-key.is-guess i::after {
+  content: "?";
+  font-size: 22px;
+}
+#ballouch-computer .ho-key.is-bumping {
+  animation: ho-bump 0.28s 2;
+}
+@keyframes ho-bump {
+  50% {
+    transform: translateY(-11px) translateX(6px) rotate(5deg);
+  }
+}
+#ballouch-computer .ho-enter {
+  grid-column: 8 / 11;
+  height: clamp(54px, 9svh, 70px);
+  color: #2f5b3e;
+}
+#ballouch-computer .ho-enter b {
+  position: static;
+  font-size: 15px;
+  text-transform: none;
+}
+#ballouch-computer .ho-enter b::after {
+  content: " ⏎";
+}
+
+/* The only control there is. */
+#ballouch-computer .ho-word,
+#ballouch-computer .ho-step {
+  height: clamp(54px, 9svh, 70px);
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: 6px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#ballouch-computer .ho-word {
+  grid-column: 1 / 8;
+  color: #2a1608;
+  background: linear-gradient(#f2ab66, #e58a3a);
+  border: 1px solid #a8591c;
+  box-shadow:
+    0 5px 0 #a8591c,
+    inset 0 1px 0 #fff7;
+  font:
+    500 clamp(17px, 3.4vw, 23px) / 1.1 "Space Grotesk",
+    sans-serif;
+  letter-spacing: -0.02em;
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s,
+    background-color 0.3s;
+}
+#ballouch-computer .ho-word:active,
+#ballouch-computer .ho-word.is-said {
+  animation: ho-press 0.2s;
+}
+@keyframes ho-press {
+  40% {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #a8591c;
+  }
+}
+#ballouch-computer .ho-word[aria-disabled="true"] {
+  color: var(--bos-key-ink);
+  background: var(--bos-case);
+  border-color: var(--bos-case-edge);
+  box-shadow: inset 0 2px 4px #0002;
+  transform: translateY(4px);
+  cursor: default;
+}
+#ballouch-computer .ho-word:focus-visible,
+#ballouch-computer .ho-step:focus-visible {
+  outline: 3px solid #2f5b3e;
+  outline-offset: 3px;
+}
+#ballouch-computer .ho-step {
+  grid-column: 5 / 8;
+  color: var(--bos-key-ink);
+  background: linear-gradient(#efecdf, var(--bos-key));
+  border: 1px solid var(--bos-case-edge);
+  box-shadow: 0 5px 0 var(--bos-case-edge);
+  font:
+    500 14px/1.2 "IBM Plex Mono",
+    monospace;
+}
+#ballouch-computer .ho-keyboard:has(.ho-step:not([hidden])) .ho-word {
+  grid-column: 1 / 5;
+}
+#ballouch-computer .ho-describe {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Night falls on the keyboard, and only what it learned stays lit. */
+#ballouch-computer .ho-keyboard[data-mode="asleep"] .ho-key {
+  filter: brightness(0.5) saturate(0.8);
+}
+#ballouch-computer .ho-keyboard[data-mode="asleep"] .ho-key.has-arrow {
+  filter: brightness(0.92);
+}
+#ballouch-computer .ho-keyboard[data-mode="exam"] .has-arrow i {
+  opacity: 0.28;
+}
+#ballouch-computer .ho-keyboard[data-mode="exam"] .is-used i {
+  opacity: 1;
+}
+#ballouch-computer .ho-keyboard[data-paused="true"] .ho-key {
+  filter: grayscale(0.7) opacity(0.7);
+}
+
+/* The cursor in the open, between the screen and the keyboard. */
+#ballouch-computer .ho-sprite {
+  position: absolute;
+  z-index: 20;
+  width: 15px;
+  height: 25px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 5px 8px, #fff 0 2px, transparent 2.4px),
+    radial-gradient(circle at 10.5px 8px, #fff 0 2px, transparent 2.4px),
+    #e2812f;
+  box-shadow: 0 0 14px #e2812faa;
+}
+#ballouch-computer .ho-sprite::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 2px;
+  width: 11px;
+  height: 7px;
+  background:
+    linear-gradient(#e2812f 0 0) 0 0 / 3px 100% no-repeat,
+    linear-gradient(#e2812f 0 0) 8px 0 / 3px 100% no-repeat;
+}
+
+@media (max-width: 560px) {
+  #ballouch-computer[data-playing="true"] .bos-monitor {
+    padding: 10px 9px 6px;
+  }
+  #ballouch-computer[data-playing="true"] .bos-screen {
+    min-height: 268px;
+  }
+  /* The big words need the whole width here. */
+  #ballouch-computer .ho-screen[data-mode="title"] .ho-eyes {
+    display: none;
+  }
+  #ballouch-computer .ho-eyes {
+    top: 78px;
+    right: 16px;
+    gap: 8px;
+    height: 34px;
+    transform: none;
+  }
+  #ballouch-computer .ho-eyes i,
+  #ballouch-computer
+    .ho-screen:is([data-mode="lost"], [data-mode="out"])
+    .ho-eyes
+    i {
+    width: 20px;
+    height: 30px;
+    border-radius: 4px;
+  }
+  #ballouch-computer .ho-eyes i::after {
+    width: 8px;
+    height: 12px;
+    transform: translate(calc(var(--look-x) * 4px), calc(var(--look-y) * 7px));
+  }
+  #ballouch-computer
+    .ho-screen:is([data-mode="passed"], [data-mode="won"])
+    .ho-eyes
+    i {
+    height: 16px;
+    border-radius: 11px 11px 0 0;
+  }
+  #ballouch-computer
+    .ho-screen:is([data-mode="passed"], [data-mode="won"])
+    .ho-eyes
+    i::after {
+    width: 10px;
+    height: 9px;
+    border-radius: 6px 6px 0 0;
+  }
+  #ballouch-computer[data-playing="true"] .bos-keyboard {
+    margin: 14px 6px 0 0;
+    padding: 10px 8px 12px;
+    transform: none;
+  }
+  #ballouch-computer .ho-screen {
+    padding: 9px 12px 12px;
+  }
+  #ballouch-computer .ho-bar {
+    gap: 2px 14px;
+    font-size: 12px;
+  }
+  #ballouch-computer .ho-tools {
+    gap: 12px;
+  }
+  #ballouch-computer .ho-said p {
+    min-height: 4.5em;
+    font-size: 14px;
+  }
+  #ballouch-computer .ho-screen[data-mode="won"] .ho-said p {
+    font-size: 12px;
+  }
+  #ballouch-computer .ho-keyboard {
+    gap: 7px 3px;
+  }
+  #ballouch-computer .ho-key b {
+    top: 4px;
+    left: 4px;
+    font-size: 10px;
+  }
+  #ballouch-computer .ho-key i {
+    font-size: 21px;
+  }
+  #ballouch-computer .ho-key em {
+    top: auto;
+    right: 3px;
+    bottom: 3px;
+    font-size: 12px;
+  }
+  #ballouch-computer .ho-key.is-guess i::after {
+    font-size: 18px;
+  }
+  #ballouch-computer .ho-enter b {
+    font-size: 13px;
+  }
+  #ballouch-computer .ho-step {
+    font-size: 12px;
+  }
+}
+@media (forced-colors: active) {
+  #ballouch-computer .ho-key.is-up {
+    outline: 4px solid Highlight;
+  }
+  #ballouch-computer .ho-key.is-stuck {
+    background: GrayText;
+  }
+  #ballouch-computer .ho-lamps i {
+    background: CanvasText;
+  }
+  #ballouch-computer .ho-lamps i.is-spent {
+    background: Canvas;
+  }
+}
+
+/* ---- Before the game: the greeting's cursor, and what moves afterwards ---- */
+#ballouch-computer .bos-cursor {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.92em;
+  margin-left: 0.18em;
+  vertical-align: -0.1em;
+  background: #e99b50;
+}
+#ballouch-computer .bos-cursor[data-cursor="screen"] {
+  animation: ho-blink 1.1s steps(2, jump-none) infinite;
+}
+#ballouch-computer .bos-cursor[data-cursor="lost"] {
+  background: transparent;
+  outline: 1px dashed var(--bos-screen-dim);
+  outline-offset: -1px;
+}
+@keyframes ho-blink {
+  to {
+    opacity: 0;
+  }
+}
+#ballouch-computer .bos-key-rows span.is-lump {
+  z-index: 2;
+  background: #f3efe2;
+  box-shadow:
+    0 3px 0 var(--bos-case-edge),
+    0 9px 9px 1px #e2812fd0;
+  transform: translateY(-6px);
+}

@@ -41,3 +41,6 @@ export function projectDetails(project, language, copy) {
   const t = (v) => escapeHTML(localized(v, language));
   return `<h2 id="dialog-title">${t(project.title)}</h2><p>${t(project.context)}</p><h3>${escapeHTML(copy.contribution)}</h3><ul>${project.details.map((item) => `<li>${t(item)}</li>`).join("")}</ul><h3>${escapeHTML(copy.stack)}</h3><div class="tech-tags">${project.tech.map((tag) => `<span>${escapeHTML(tag)}</span>`).join("")}</div><p class="dialog-note">${escapeHTML(project.kind === "enterprise" ? copy.privateNote : copy.codeNote)}</p><div class="dialog-links">${project.kind === "project" ? `<a href="https://github.com/Mohamedballouch" target="_blank" rel="noopener noreferrer">${escapeHTML(copy.profileLink)}</a>` : ""}<a href="mailto:ballouch.mo@gmail.com?subject=${encodeURIComponent("Portfolio — " + localized(project.title, "en"))}">${escapeHTML(copy.contactLink)}</a></div>`;
 }
+// Fills {0}, {1}… in a line of interface copy.
+export const fill = (template, ...values) =>
+  template.replace(/\{(\d)\}/g, (_, index) => values[Number(index)]);

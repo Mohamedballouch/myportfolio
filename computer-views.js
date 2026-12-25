@@ -153,8 +153,9 @@ export function desktopWindow(state, language = "en") {
       title: "contact.txt",
       html: `${label(ui.contactLabel)}${heading(ui.contactTitle)}<p><a class="bos-screen-link" href="mailto:ballouch.mo@gmail.com">ballouch.mo@gmail.com</a></p><p><a class="bos-screen-link" href="https://linkedin.com/in/mohamed-ballouch" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a> · <a class="bos-screen-link" href="https://github.com/Mohamedballouch" target="_blank" rel="noopener noreferrer">GitHub ↗</a></p>`,
     };
+  const cursor = `<span class="bos-cursor" data-cursor="${esc(state.cursor)}" aria-hidden="true"></span>`;
   return {
     title: "hello.txt",
-    html: `${label(ui.hello)}${heading(ui.welcome)}<p>${esc(ui.intro)}</p><button type="button" class="bos-screen-button" data-open="work">${esc(ui.openWork)}</button>`,
+    html: `${label(ui.hello)}${heading(ui.welcome).replace("</h2>", `${cursor}</h2>`)}<p>${esc(ui.intro)}</p><div class="bos-case-actions"><button type="button" class="bos-screen-button" data-open="work">${esc(ui.openWork)}</button><button type="button" class="bos-screen-link bos-back" data-open="game">${esc(ui.playGame[state.cursor])}</button></div>`,
   };
 }

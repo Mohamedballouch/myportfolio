@@ -28,7 +28,7 @@ test("the terminal and the lab are desktop apps with their own windows", () => {
   assert.equal(windowFor("terminal").title, "terminal");
   assert.equal(windowFor("lab").title, "microgrid.lab");
   assert.match(html, /data-open="terminal"/);
-  assert.match(html, /data-os-disk="lab"/);
+  assert.match(html, /data-os-disk="game"/);
 });
 
 test("the terminal window offers each suggestion as a button that runs it", () => {

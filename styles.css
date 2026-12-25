@@ -453,6 +453,9 @@ img {
   font-size: 25px;
 }
 .lab-invite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 32px;
   margin: 26px 0 0;
   font-size: 15px;
 }
