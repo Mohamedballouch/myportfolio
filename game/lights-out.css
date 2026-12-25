@@ -466,11 +466,17 @@
 .dark .tools span:not(:last-child)::after {
   content: ", ";
 }
+/* always in reach, however long the card is */
 .dark .row {
+  position: sticky;
+  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 22px;
+  margin: 22px -28px -26px;
+  padding: 12px 28px 14px;
+  background: var(--paper);
+  border-top: 3px solid var(--ink);
 }
 .dark .row button {
   min-height: 48px;
@@ -635,6 +641,20 @@
     top: 10px;
     max-height: calc(100% - 20px);
   }
+  .dark .in h2 {
+    padding-block: 12px 10px;
+    font-size: 30px;
+  }
+  .dark .in .disc {
+    scale: 0.7;
+    transform-origin: 100% 0;
+  }
+  .dark .row {
+    padding-block: 8px 10px;
+  }
+  .dark .row button {
+    min-height: 44px;
+  }
 }
 @media (max-width: 720px) {
   .dark .slots {
@@ -660,6 +680,10 @@
   }
   .dark .in {
     padding: 0 20px 20px;
+  }
+  .dark .row {
+    margin: 20px -20px -20px;
+    padding: 10px 20px 12px;
   }
   .dark .in h2 {
     margin: 0 -20px;
