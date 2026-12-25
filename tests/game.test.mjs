@@ -100,6 +100,26 @@ test("school and research cards use the canonical records", async () => {
   }
 });
 
+test("every tool above the street belongs to a real project and hangs where it can be reached", async () => {
+  const { TOOLS, casesWith } = await import("../game/tools.js");
+  const { STOPS } = await import("../game/places.js");
+  const { WORLD } = await import("../game/street.js");
+  assert.equal(TOOLS.length, 8);
+  assert.equal(new Set(TOOLS.map((k) => k.tool)).size, 8);
+  TOOLS.forEach((k, i) => {
+    assert.ok(casesWith(k.tool).length > 0, `${k.tool} is not in content.js`);
+    assert.ok(k.x > 40 && k.x < WORLD - 62);
+    assert.ok(STOPS.every((s) => Math.abs(s.x - k.x) > 24), `${k.tool} hangs over a door`);
+    if (i) assert.ok(k.x - TOOLS[i - 1].x > 60);
+  });
+  for (const lang of languages) {
+    assert.match(words[lang].used(["A"]), /A/);
+    assert.match(words[lang].used(["A", "B"]), /2/);
+    assert.match(words[lang].found(1), /1/);
+    assert.match(words[lang].found(8), /8/);
+  }
+});
+
 test("the counter counts", () => {
   assert.equal(words.en.opened(1), "1 of 8 cases opened");
   assert.equal(words.fr.opened(1), "1 dossier ouvert sur 8");

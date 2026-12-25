@@ -6,8 +6,9 @@ A portfolio that opens on a rainy street in Casablanca, drawn in pixels. House n
 
 - The street runs from engineering school to the phone box by the sea: one building per employer, a workshop for independent projects and a lab for research.
 - Walk with the arrow keys, by clicking or tapping, with the two arrow buttons, or from the little map. Enter opens what is nearby.
+- Press Space, or tap the walker, to jump. Eight tools hang over the street; catching one says which cases used it.
 - Each window opens a case file with a small animated scene about that project.
-- The hour changes along the way, from dusk to night to sunrise, and the rain stops at the sea.
+- The hour changes along the way, from dusk to night to sunrise, and the rain stops at the sea. In the dark part of the street there is lightning: one soft flash at a time, at least fifteen seconds apart, never while a case is open and never with reduced motion.
 - English/French and light/dark preferences persist locally. The street signs change language too.
 - The street scales in whole pixels to the size of the screen. Scrolling up and down still moves the page.
 - With reduced motion the walk becomes single steps and nothing else moves. The game pauses when it is off screen.
@@ -40,6 +41,8 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `translations.js`            | Page copy in English and French, including the game’s title and opening line     |
 | `game/night-walk.js`         | Walking, the camera, the weather and opening things                              |
 | `game/places.js`             | Where every window, door and caption stands                                      |
+| `game/tools.js`              | The eight tools to jump for, and the cases that used them                        |
+| `game/weather.js`            | Lightning, the dark shapes close to the camera, and how a tool looks             |
 | `game/street.js`             | Paints the buildings, lamps and signs                                            |
 | `game/backdrop.js`           | Paints the skies, the old town, fog and wet road                                 |
 | `game/people.js`             | The walker, the cat, passers-by, taxi and tram                                   |
@@ -65,12 +68,12 @@ The supplied sources link projects to the GitHub profile. Actions are explicitly
 
 To publish after review:
 
-1. Merge the redesign into `main`.
-2. Set **Settings → Pages → Source** to **GitHub Actions**.
+1. Set **Settings → Pages → Source** to **GitHub Actions**. Do this first: with **Deploy from a branch**, GitHub publishes the unbuilt files as soon as `main` changes.
+2. Merge the redesign into `main`.
 3. Run **Publish portfolio to GitHub Pages** from Actions on `main`.
 
 The publishing workflow is manual and restricted to `main`. Custom-domain DNS settings remain separate.
 
 ## Validation
 
-Checks cover the canonical content, interface completeness in both languages, the facts in every case file, one window and one scene per project, places that stay on the street, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.
+Checks cover the canonical content, interface completeness in both languages, the facts in every case file, one window and one scene per project, tools that belong to real projects, places that stay on the street, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.

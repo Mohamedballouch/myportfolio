@@ -100,7 +100,8 @@ export function detective() {
   }
   const idle = [man(0.12, 0, 0, 0, 0, 0.06, false), man(0.12, 0, 0, 1, 0.3, 0.06, false), man(0.12, 0, 0, 0, 0, 0.06, true)];
   const bake = (list) => [0, 0.88, 1.86].map((l) => list.map((b) => b.bake(l, 0.5)));
-  return { walk: bake(poses), idle: bake(idle) };
+  const jump = [man(0.85, 0.25, 1.3, 0, 2.6, -1, false), man(0.7, 0.9, 0.2, 0, -0.6, 0.9, false)]; // up, down
+  return { walk: bake(poses), idle: bake(idle), jump: bake(jump) };
 }
 
 const CAT = {

@@ -10,6 +10,8 @@ import { FAR, MID, paintBackdrop, rnd } from "./backdrop.js";
 import { paintStreet, BASE, HEIGHT, WORLD } from "./street.js";
 import { detective, cat, taxi, passers, tram, MAN } from "./people.js";
 import { SCENES, W as SW, H as SH } from "./scenes.js";
+import { chip, makeFront, makeStorm } from "./weather.js";
+import { casesWith, TOOLS } from "./tools.js";
 import { sfx } from "./sound.js";
 
 export function mount(root, lang) {
@@ -19,7 +21,8 @@ export function mount(root, lang) {
   root.innerHTML = `
   <canvas class="world" aria-hidden="true"></canvas>
   <div class="skyline">${CAPTIONS.map((_, i) => `<div class="cap${i ? "" : " first"}">${i ? "<h2></h2>" : '<h1 id="hero-title"></h1>'}<p></p></div>`).join("")}</div>
-  <div class="marks">${STOPS.map((s) => `<button type="button" class="mark ${s.kind}" data-stop="${esc(s.id)}" tabindex="-1"><span></span></button>`).join("")}</div>
+  <div class="marks">${STOPS.map((s) => `<button type="button" class="mark ${s.kind}" data-stop="${esc(s.id)}" tabindex="-1"><span></span></button>`).join("")}${TOOLS.map((k) => `<button type="button" class="mark tool" data-tool="${esc(k.tool)}" tabindex="-1"><span></span></button>`).join("")}</div>
+  <p class="got" role="status"></p>
   <div class="hud">
     <button type="button" class="key" data-hold="-1"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1v10H6V9H4V7H2V5h2V3h2V1z"/></svg></button>
     <div class="map">
@@ -34,6 +37,8 @@ export function mount(root, lang) {
   const caps = [...root.querySelectorAll(".cap")];
   const panel = $(".panel");
   for (const s of STOPS) s.el = root.querySelector(`.mark[data-stop="${CSS.escape(s.id)}"]`);
+  const tools = TOOLS.map((k) => ({ ...k, el: root.querySelector(`.mark[data-tool="${CSS.escape(k.tool)}"]`), found: false }));
+  const got = $(".got");
   const view = $(".world");
   const g = view.getContext("2d");
   const reflect = document.createElement("canvas");
@@ -44,6 +49,9 @@ export function mount(root, lang) {
   const rails = tram();
   const hero = detective();
   const puss = cat();
+  const chipArt = chip();
+  const storm = makeStorm();
+  const touch = matchMedia("(pointer: coarse)").matches;
   const cab = taxi();
   const cabHeads = (() => {
     const c = document.createElement("canvas");
@@ -66,7 +74,7 @@ export function mount(root, lang) {
   let H = 215;
   let S = 4;
   let groundY = 170;
-  let sky, skies, far, mid, clouds, road, fog;
+  let sky, skies, far, mid, clouds, road, fog, front;
   let pinned = false; // narrow screens: one caption at a time, fixed in place
   function layout() {
     const vw = root.clientWidth || 360;
@@ -90,6 +98,7 @@ export function mount(root, lang) {
     root.dataset.pinned = String(pinned);
 
     ({ sky, skies, clouds, fog, far, mid, road } = paintBackdrop({ W, S, groundY, tall }));
+    front = makeFront(H, Math.min(H, groundY + 56) + 4);
 
     drawMap();
     CAPTIONS.forEach((c, i) => {
@@ -116,6 +125,11 @@ export function mount(root, lang) {
       s.el.setAttribute("aria-label", s.kind === "case" ? projectTitle(s.id, lang) : (w.names[s.id] ?? s.id));
       s.el.firstElementChild.textContent = w.enter[s.kind];
     }
+    for (const k of tools) {
+      k.el.setAttribute("aria-label", w.jumpFor(k.tool));
+      k.el.firstElementChild.textContent = w.jump[touch ? "tap" : "key"];
+    }
+    if (lastFound) tell(lastFound);
     root.querySelectorAll("[data-go]").forEach((b, i) => {
       const [when, name] = w.districts[i];
       b.firstElementChild.textContent = when;
@@ -126,15 +140,20 @@ export function mount(root, lang) {
     panel.setAttribute("aria-label", w.panel);
     tally();
   }
-  const tally = () => ($(".tally").textContent = w.opened(opened.size));
+  const tally = () => ($(".tally").innerHTML = `${w.opened(opened.size)}<br><b>${w.found(tools.filter((k) => k.found).length)}</b>`);
+  let lastFound = null;
+  const tell = (k) => (got.innerHTML = `<b>${esc(k.tool)}</b> ${esc(w.used(casesWith(k.tool).map((id) => projectTitle(id, lang))))}`);
 
   /* ---- actors ---- */
-  const you = { x: -14, v: 0, dir: 1, phase: 0, target: 74, idle: 0 };
-  const kitty = { x: -44, dir: 1, phase: 0, rest: 0 };
+  const you = { x: -14, y: 0, vy: 0, v: 0, dir: 1, phase: 0, target: 74, idle: 0 };
+  const kitty = { x: -44, y: 0, vy: 0, hop: 0, dir: 1, phase: 0, rest: 0 };
   const car = { x: -400, wait: 5 };
   let cam = 0;
   let ringing = 0;
   let hold = 0;
+  let thunder = 0;
+  let shown = 0;
+  let played = false; // until the first step, Space still scrolls the page
   let wheel = 0;
   let nearStop = null;
   let open = null;
@@ -168,7 +187,8 @@ export function mount(root, lang) {
     else you.x += you.v * dt;
     you.x = Math.max(8, Math.min(WORLD - 60, you.x));
     if (you.target !== null && you.x <= 8 && you.target < 8) you.target = null;
-    if (Math.abs(you.v) > 6 && !open) {
+    fall(dt);
+    if (Math.abs(you.v) > 6 && !open && you.y === 0) {
       you.dir = Math.sign(you.v);
       const before = Math.floor(you.phase / Math.PI);
       you.phase += dt * Math.min(19, 3.4 + Math.abs(you.v) * 0.095);
@@ -181,6 +201,9 @@ export function mount(root, lang) {
       you.idle += dt;
       you.phase = 0;
     }
+    if (thunder > 0 && (thunder -= dt) <= 0) sfx.thunder();
+    const spot = cam + W * 0.42;
+    if (storm.step(dt, !open && spot > 330 && spot < 1210, W, groundY)) thunder = 1.6;
     for (const p of walkers) {
       p.x += p.v * dt;
       if (p.x > 1290 || p.x < 130) p.v = -p.v;
@@ -219,6 +242,49 @@ export function mount(root, lang) {
     const lead = open && !tallView() ? W * 0.3 : W * 0.42;
     const goalCam = Math.max(0, Math.min(WORLD - W, you.x - lead + (open ? 0 : you.dir * W * 0.05)));
     cam += (goalCam - cam) * Math.min(1, dt * 5.5);
+  }
+  // up and down again; whatever hangs over your hat is yours
+  function jump() {
+    if (open || you.y > 0) return;
+    if (calm.matches) {
+      grab();
+      return frame(performance.now());
+    }
+    you.vy = 158;
+    kitty.hop = 0.13;
+    sfx.jump();
+  }
+  function fall(dt) {
+    if (you.y > 0 || you.vy > 0) {
+      you.vy -= 520 * dt;
+      you.y += you.vy * dt;
+      if (you.y > 11) grab();
+      if (you.y <= 0) {
+        you.y = you.vy = 0;
+        sfx.land();
+        for (let i = 0; i < 14; i++) puffs.push({ x: you.x + (i - 6.5) * 1.6, y: BASE + 6, vx: (i - 6.5) * 9, vy: -34 - rnd(i + you.x) * 34, t: -0.12 });
+      }
+    }
+    if (kitty.hop > 0 && (kitty.hop -= dt) <= 0) kitty.vy = 96;
+    if (kitty.y > 0 || kitty.vy > 0) {
+      kitty.vy -= 520 * dt;
+      kitty.y = Math.max(0, kitty.y + kitty.vy * dt);
+      if (!kitty.y) kitty.vy = 0;
+    }
+  }
+  const over = (k) => !k.found && Math.abs(k.x - you.x) < 14;
+  function grab() {
+    const k = tools.find(over);
+    if (!k) return;
+    k.found = true;
+    k.el.hidden = true;
+    lastFound = k;
+    shown = 3.4;
+    tell(k);
+    got.classList.add("show");
+    tally();
+    sfx.pick();
+    for (let i = 0; i < 16; i++) puffs.push({ x: k.x, y: BASE - 62, vx: Math.cos(i * 0.39) * 52, vy: Math.sin(i * 0.39) * 52 - 20, t: -0.34, gold: true });
   }
   const tallView = () => root.dataset.tall === "true";
 
@@ -272,6 +338,14 @@ export function mount(root, lang) {
     shift(clouds.night, 1 - Math.max(eve, morn));
     shift(clouds.dusk, eve);
     shift(clouds.dawn, morn);
+    const flash = calm.matches ? 0 : storm.flash;
+    if (flash > 0.01) {
+      g.globalCompositeOperation = "lighter";
+      g.fillStyle = `rgba(84,132,134,${0.38 * flash})`;
+      g.fillRect(0, 0, W, groundY);
+      g.globalCompositeOperation = "source-over";
+      storm.bolt(g);
+    }
 
     // lighthouse, at the far end of the sky
     const lx = Math.round(W * 0.9 + (WORLD - W) * FAR - cam * FAR - 6);
@@ -392,17 +466,29 @@ export function mount(root, lang) {
         g.fillRect(Math.round(p.x) - 6 - c, groundY + 3, 13, 1);
         sprite(crowd[i % 5][lit(p.x)][Math.floor(t * 5.4 + i) % 4], p.x, groundY + 4 - 37, Math.sign(p.v), 12);
       });
+    // the tools that hang over the street
+    for (const k of tools) {
+      const x = k.x - c;
+      if (k.found || x < -20 || x > W + 20) continue;
+      const y = groundY - 62 + (calm.matches ? 0 : Math.round(Math.sin(t * 2.4 + k.x) * 2));
+      g.globalAlpha = calm.matches ? 1 : 0.86 + Math.sin(t * 5 + k.x) * 0.14;
+      g.drawImage(chipArt, x - 16, y - 16);
+      g.globalAlpha = 1;
+    }
     g.fillStyle = "rgba(6,16,20,.5)";
     g.fillRect(Math.round(kitty.x) - 7 - c, groundY + 5, 13, 1);
     g.fillRect(Math.round(you.x) - 9 - c, groundY + 6, 19, 1);
     g.fillRect(Math.round(you.x) - 7 - c, groundY + 7, 15, 1);
-    if (kitty.rest > 0.25) sprite(puss.sit[lit(kitty.x)][Math.floor(t * 1.6) % 2], kitty.x, groundY - 6, you.x > kitty.x ? 1 : -1, 9);
+    if (kitty.y > 0) sprite(puss.walk[lit(kitty.x)][0], kitty.x, groundY - 6 - Math.round(kitty.y), kitty.dir, 9);
+    else if (kitty.rest > 0.25) sprite(puss.sit[lit(kitty.x)][Math.floor(t * 1.6) % 2], kitty.x, groundY - 6, you.x > kitty.x ? 1 : -1, 9);
     else sprite(puss.walk[lit(kitty.x)][Math.floor(kitty.phase) % 4], kitty.x, groundY - 6, kitty.dir, 9);
     const L = lit(you.x);
-    const img = Math.abs(you.v) > 6 ? hero.walk[L][Math.floor((you.phase / (Math.PI * 2)) * 8) % 8] : hero.idle[L][you.idle % 4.2 > 4.05 ? 2 : Math.floor(you.idle * 1.1) % 2];
-    sprite(img, you.x, groundY + 7 - MAN.h, you.dir, MAN.cx);
-    g.fillStyle = "rgba(214,230,200,.8)";
-    for (const p of puffs) g.fillRect(Math.round(p.x) - c, Math.round(p.y + top), 1, 1);
+    const img = you.y > 0 ? hero.jump[L][you.vy > 0 ? 0 : 1] : Math.abs(you.v) > 6 ? hero.walk[L][Math.floor((you.phase / (Math.PI * 2)) * 8) % 8] : hero.idle[L][you.idle % 4.2 > 4.05 ? 2 : Math.floor(you.idle * 1.1) % 2];
+    sprite(img, you.x, groundY + 7 - MAN.h - Math.round(you.y), you.dir, MAN.cx);
+    for (const p of puffs) {
+      g.fillStyle = p.gold ? "#ffe9a6" : "rgba(214,230,200,.8)";
+      g.fillRect(Math.round(p.x) - c, Math.round(p.y + top), p.gold ? 2 : 1, p.gold ? 2 : 1);
+    }
     g.globalAlpha = 1 - morn * 0.85;
     g.drawImage(street.cones, -c, top);
     g.globalAlpha = mist * 0.8;
@@ -412,6 +498,12 @@ export function mount(root, lang) {
     if (eve > 0.01 || morn > 0.01) {
       g.globalCompositeOperation = "soft-light";
       g.fillStyle = eve > 0.01 ? `rgba(255,120,80,${0.5 * eve})` : `rgba(255,190,130,${0.6 * morn})`;
+      g.fillRect(0, 0, W, groundY + 12);
+      g.globalCompositeOperation = "source-over";
+    }
+    if (flash > 0.01) {
+      g.globalCompositeOperation = "lighter";
+      g.fillStyle = `rgba(70,104,104,${0.26 * flash})`;
       g.fillRect(0, 0, W, groundY + 12);
       g.globalCompositeOperation = "source-over";
     }
@@ -463,6 +555,7 @@ export function mount(root, lang) {
       g.fillStyle = "rgba(207,226,210,.55)";
       for (let i = 0; i < 6; i++) g.fillRect(x + 6 - i * 3 - (b ? 1 : 0), y + 22 - ((i * 3 + Math.floor(t * 20)) % 7), 2, 1);
     }
+    front(g, cam, W);
     if (!calm.matches) {
       const wet = Math.min(1 - eve * 0.7, 1 - morn * 1.15);
       for (let i = 0; i < drops.length * wet; i++) {
@@ -490,6 +583,19 @@ export function mount(root, lang) {
       const seen = x > -80 && x < W * S + 80;
       s.el.style.visibility = seen ? "visible" : "hidden";
       if (seen) s.el.style.transform = `translate3d(${x}px,${(groundY - s.y) * S}px,0)`;
+    }
+    for (const k of tools) {
+      const x = (k.x - c) * S;
+      const seen = !k.found && x > -80 && x < W * S + 80;
+      k.el.style.visibility = seen ? "visible" : "hidden";
+      if (seen) k.el.style.transform = `translate3d(${x}px,${(groundY - 74) * S}px,0)`;
+      k.el.classList.toggle("near", seen && Math.abs(k.x - you.x) < 24);
+    }
+    if (got.classList.contains("show")) {
+      const half = got.offsetWidth / 2 + 10;
+      const x = Math.max(half, Math.min(W * S - half, (you.x - c) * S));
+      const y = Math.max(got.offsetHeight + 10, (groundY - 78) * S);
+      got.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%)`;
     }
     $(".me").style.left = `${(you.x / WORLD) * 100}%`;
   }
@@ -544,7 +650,9 @@ export function mount(root, lang) {
   };
   function go(x, then) {
     if (open) close();
+    played = true;
     if (calm.matches) {
+      got.classList.remove("show");
       you.x = x;
       cam = Math.max(0, Math.min(WORLD - W, x - W * 0.42));
       kitty.x = x - 26;
@@ -565,11 +673,15 @@ export function mount(root, lang) {
     const b = e.target.closest("button");
     if (!b) {
       if (e.target.closest(".panel")) return;
-      const x = (e.clientX - root.getBoundingClientRect().left) / S + cam;
+      const r = root.getBoundingClientRect();
+      const x = (e.clientX - r.left) / S + cam;
+      const up = groundY - (e.clientY - r.top) / S;
+      if (Math.abs(x - you.x) < 13 && up > -10 && up < 44) return jump();
       go(Math.max(10, Math.min(WORLD - 62, x)));
       return;
     }
-    if (b.dataset.stop) visit(STOPS.find((s) => s.id === b.dataset.stop));
+    if (b.dataset.tool) go(TOOLS.find((k) => k.tool === b.dataset.tool).x, jump);
+    else if (b.dataset.stop) visit(STOPS.find((s) => s.id === b.dataset.stop));
     else if (b.dataset.go) {
       go(STOPS.find((s) => s.id === b.dataset.go).x - 16);
     } else if ("close" in b.dataset) close();
@@ -581,6 +693,7 @@ export function mount(root, lang) {
       if (open) close();
       if (calm.matches) return go(Math.max(10, Math.min(WORLD - 62, you.x + +b.dataset.hold * 60)));
       hold = +b.dataset.hold;
+      played = true;
       b.setPointerCapture?.(e.pointerId);
     });
     for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) on(b, end, () => (hold = 0));
@@ -620,6 +733,7 @@ export function mount(root, lang) {
       was?.el.classList.remove("near");
       nearStop?.el.classList.add("near");
     }
+    if (shown > 0 && (shown -= dt) <= 0) got.classList.remove("show");
     draw(calm.matches ? 1.2 : now / 1000);
     if (film && !calm.matches) playFilm(now / 1000);
     place();
@@ -667,7 +781,11 @@ export function mount(root, lang) {
         e.preventDefault();
         if (calm.matches) go(Math.max(10, Math.min(WORLD - 62, you.x + d * 40)));
         else hold = d;
-      } else if (["Enter", " ", "ArrowUp"].includes(e.key) && nearStop && !e.target.closest("button, a")) {
+        played = true;
+      } else if (e.key === " " && played && !e.target.closest("button, a")) {
+        e.preventDefault();
+        jump();
+      } else if (["Enter", "ArrowUp"].includes(e.key) && nearStop && !e.target.closest("button, a")) {
         e.preventDefault();
         visit(nearStop);
       }

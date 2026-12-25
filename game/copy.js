@@ -50,6 +50,10 @@ export const words = {
     next: "Next case",
     last: "To the phone",
     opened: (n) => (n === 8 ? "All 8 cases opened" : `${n} of 8 cases opened`),
+    found: (n) => (n === 8 ? "All 8 tools found" : `${n} of 8 tools found`),
+    jump: { key: "Space to jump", tap: "Tap to jump" },
+    jumpFor: (tool) => `Jump for ${tool}`,
+    used: (names) => (names.length > 1 ? `I used it in ${names.length} cases` : `I used it in: ${names[0]}`),
   },
   fr: {
     captions: [
@@ -103,5 +107,9 @@ export const words = {
     last: "Vers le téléphone",
     opened: (n) =>
       n === 8 ? "Les 8 dossiers sont ouverts" : `${n} ${n > 1 ? "dossiers ouverts" : "dossier ouvert"} sur 8`,
+    found: (n) => (n === 8 ? "Les 8 outils sont trouvés" : `${n} ${n > 1 ? "outils trouvés" : "outil trouvé"} sur 8`),
+    jump: { key: "Espace pour sauter", tap: "Touchez pour sauter" },
+    jumpFor: (tool) => `Sauter pour attraper ${tool}`,
+    used: (names) => (names.length > 1 ? `Je l’ai utilisé dans ${names.length} dossiers` : `Je l’ai utilisé dans : ${names[0]}`),
   },
 };
