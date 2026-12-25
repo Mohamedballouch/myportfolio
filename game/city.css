@@ -428,7 +428,9 @@
 .city .file li + li {
   margin-top: 6px;
 }
-.city .file a,
+.city .file a {
+  color: #96281b;
+}
 .city .tools span:not(:last-child)::after {
   content: ", ";
 }
@@ -560,8 +562,18 @@
 .city[data-low="true"] .bars {
   display: none;
 }
+.city[data-low="true"] .file .in {
+  padding-top: 14px;
+}
 .city[data-low="true"] .file .row {
-  position: static;
+  padding-block: 10px;
+}
+.city[data-low="true"] .file .row button {
+  min-height: 44px;
+  font-size: 23px;
+}
+.city[data-low="true"] .file h2 {
+  font-size: 32px;
 }
 .city[data-low="true"] .file figure {
   width: 84px;
