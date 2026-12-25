@@ -1,19 +1,19 @@
-# Mohamed Ballouch — Ballouch OS
+# Mohamed Ballouch — The client
 
-A portfolio inside a vintage personal computer. The CRT desktop, project disks, keyboard and boot sequence connect to Mohamed’s real enterprise work, projects and research.
+A portfolio that opens in a detective’s office. The visitor is the client: they pick the problem that sounds like theirs, and Mohamed answers and pulls the case that matches. The same work is on a normal page just below.
 
 ## The experience
 
-- Three featured floppy disks animate into the drive and open a project window.
-- The Work directory contains all eight projects, with four entries per page. Overview and Toolkit views lead to complete case studies.
-- Desktop apps and physical keyboard keys open Work, About, Research and Contact.
-- Reboot replays a short, skippable sequence. The desktop is immediately usable on first visit.
-- Expand screen provides a larger reading surface; narrow screens reflow the desktop and disk collection.
-- English/French and light/dark preferences persist locally. Language changes preserve the selected project, tab and directory page.
-- Reduced motion bypasses disk and boot animations. Navigation cancels pending animation callbacks; boot controls and case-study dialogs preserve keyboard focus.
-- The page below the computer retains all projects, employers, skills, publications, education and certifications. Contact uses real email, LinkedIn and GitHub links.
+- Eight problems, in a client’s own words, each lead to one of the eight projects.
+- While the answer is spoken, the desk lamp throws a small shadow play about that project on the wall, and its case file lands on the desk.
+- Two more questions cover who Mohamed is and how to get in touch.
+- English/French and light/dark preferences persist locally. Changing language keeps the open file and the answer.
+- The office, the conversation and the file rearrange themselves for desktop, tablet, phone and landscape screens.
+- Everything is a real button, so it works by keyboard and screen reader; Escape puts a file away.
+- Reduced motion shows each answer at once and keeps the scene still. The game pauses when it is off screen.
+- The page below keeps all projects, employers, skills, publications, education and certifications.
 
-The computer is an interface metaphor. There are no AI inference calls, document uploads, or fabricated form submissions. Its interface uses HTML/CSS and finite browser animations; no 3D runtime is shipped.
+The conversation is written by hand; there are no AI inference calls, document uploads or fabricated form submissions. Everything is drawn with SVG and CSS; there are no image or 3D dependencies.
 
 ## Develop
 
@@ -37,18 +37,22 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | File                         | Purpose                                                                          |
 | ---------------------------- | -------------------------------------------------------------------------------- |
 | `content.js`                 | Canonical bilingual projects, experience, skills, education and publication URLs |
-| `translations.js`            | General portfolio interface copy                                                 |
-| `computer-copy.js`           | Bilingual desktop labels and featured disk text                                  |
-| `computer-views.js`          | Desktop windows and the directory, using the canonical content                   |
-| `computer-state.js`          | Navigation, pagination and cancellation of outdated animation completions        |
-| `computer.js`                | Disk insertion, boot, focus, localization and lifecycle cleanup                  |
-| `script.js`                  | Page content, filters, dialogs and preferences                                   |
-| `views.js`                   | Escaped project-card and case-study rendering                                    |
-| `index.html`                 | Page structure and computer controls                                             |
-| `styles.css`, `computer.css` | Responsive portfolio and computer styling                                        |
-| `tests/portfolio.test.mjs`   | Content, localization, navigation, cancellation and link checks                  |
+| `translations.js`            | Page copy in English and French, including the game’s title and opening line     |
+| `game/the-client.js`         | The conversation, the case file and the camera drift                             |
+| `game/office-art.js`         | The office, the desk and the portrait                                            |
+| `game/office-shadows.js`     | One shadow play per project                                                      |
+| `game/pictures.js`           | The photo clipped to each file                                                   |
+| `game/the-client.css`        | Styles for the office and the file                                               |
+| `game/copy.js`               | Everything else the game says, in both languages                                 |
+| `game/cards.js`              | Case files, jobs and contact cards, built from `content.js`                      |
+| `game/stage.js`              | Loads the game, pauses it off screen, passes it the keyboard and the language    |
+| `game/stage.css`             | Colours and typefaces for the whole page, and the layout of the opening          |
+| `game/sound.js`              | Small synthesised sounds; silent until the visitor turns sound on                |
+| `script.js`, `views.js`      | Page content, filters, dialogs and preferences                                   |
+| `index.html`, `styles.css`   | Page structure and layout                                                        |
+| `tests/`                     | Content, localization, game data and link checks                                 |
 
-Professional content comes from the supplied CV (updated April 2026) and the original portfolio. Maintain translated records in `content.js`; the desktop directory and page cards use those same records. The three featured disk IDs are listed in `computer-views.js`.
+Professional content comes from the supplied CV (updated April 2026) and the original portfolio. Maintain translated records in `content.js`; the game and the page cards use those same records.
 
 The supplied sources link projects to the GitHub profile. Actions are explicitly labeled **GitHub profile** rather than inventing project-specific repositories or live demos. Enterprise work does not expose client code. The original CV, personal phone number and neighborhood are not committed. Paper and certification titles retain their official wording. Keep the PhD qualification as **Candidate** until completion is confirmed.
 
@@ -66,4 +70,4 @@ The publishing workflow is manual and restricted to `main`. Custom-domain DNS se
 
 ## Validation
 
-Checks cover all eight project IDs in the directory, bilingual interface completeness, full case-study rendering, content escaping, DOI links, local anchors, pagination bounds, stale animation cancellation, and preservation of desktop state across localization. Browser visual testing is separate from these automated checks.
+Checks cover the canonical content, interface completeness in both languages, the facts in every case file, one problem, picture and shadow play per project, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.

@@ -5,35 +5,35 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Mohamed Ballouch — AI engineer and Generative AI Consultant. Enterprise agents, multimodal AI, machine learning, and research through a vintage computer portfolio."
+      content="Mohamed Ballouch, AI engineer and Generative AI consultant in Casablanca. Walk into the office, describe your problem and see the matching case: enterprise agents, multimodal AI, machine learning and research."
     />
-    <meta name="theme-color" content="#e9ece7" />
-    <meta property="og:title" content="Mohamed Ballouch — Ballouch OS" />
+    <meta name="theme-color" content="#1f090e" />
+    <meta property="og:title" content="Mohamed Ballouch — The client" />
     <meta
       property="og:description"
       content="From data to deployed intelligence. Enterprise AI agents, multimodal systems, machine learning, and research."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://mohamed-ballouch-ai.site" />
-    <title>Mohamed Ballouch — Ballouch OS</title>
+    <title>Mohamed Ballouch — The client</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700;800&family=Courier+Prime:wght@400;700&display=swap"
       rel="stylesheet"
     />
 
     <link rel="stylesheet" href="./styles.css" />
-    <link rel="stylesheet" href="./computer.css" />
+    <link rel="stylesheet" href="./game/stage.css" />
     <script type="module" src="./script.js"></script>
   </head>
   <body>
     <a class="skip-link" href="#work" data-copy="skip">Skip to my work</a>
     <header class="site-header">
-      <a href="#computer" class="brand"
+      <a href="#game" class="brand"
         ><span class="monogram">mb</span
         ><span
-          >MOHAMED BALLOUCH<small data-copy="brand">BALLOUCH OS</small></span
+          >MOHAMED BALLOUCH<small data-copy="brand">AI engineer, Casablanca</small></span
         ></a
       >
       <nav aria-label="Main navigation">
@@ -44,6 +44,17 @@
       </nav>
       <div class="preferences">
         <button
+          id="sound-toggle"
+          type="button"
+          aria-label="Turn sound on"
+          data-on="false"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor" />
+            <path class="waves" d="M16 8.500c2 2 2 5 0 7M18.500 6c3.500 3.500 3.500 8.500 0 12" />
+            <path class="mute" d="M16.500 9.500l5 5M21.500 9.500l-5 5" />
+          </svg></button
+        >        <button
           id="language-toggle"
           type="button"
           aria-label="Switch to French"
@@ -59,243 +70,22 @@
       </div>
     </header>
     <main>
-      <section
-        class="computer-section"
-        id="computer"
-        aria-labelledby="hero-title"
-      >
-        <div id="ballouch-computer" aria-label="Ballouch OS — Mohamed Ballouch">
-          <div class="bos-intro">
-            <h1 id="hero-title">
-              <span data-copy="heroTitle">A little retro.</span><br /><em
-                data-copy="heroAccent"
-                >A lot of real work.</em
-              >
-            </h1>
-            <p data-os-copy="heroIntro">
-              AI engineer &amp; GenAI consultant.<br />Built with curiosity.<br />Based
-              in Casablanca.
-            </p>
+      <section id="game" class="game" aria-labelledby="hero-title">
+        <div id="stage" class="scene client">
+          <div class="opening">
+            <h1 id="hero-title" data-copy="heroTitle">Every client who walks in here has a problem. What’s yours?</h1>
+            <p data-copy="heroIntro">I’m Mohamed Ballouch, AI engineer in Casablanca. Tell me what is wrong and I’ll pull the case that matches.</p>
           </div>
-          <div class="bos-stage">
-            <div class="bos-machine">
-              <div class="bos-monitor">
-                <div class="bos-bezel">
-                  <div
-                    class="bos-screen"
-                    data-os-label="computer"
-                    aria-label="Interactive vintage desktop"
-                  >
-                    <div class="bos-menu">
-                      <strong>▦ BALLOUCH OS</strong
-                      ><span data-os-copy="edition">Personal edition</span>
-                    </div>
-                    <div class="bos-desktop">
-                      <nav
-                        class="bos-icons"
-                        data-os-label="apps"
-                        aria-label="Computer applications"
-                      >
-                        <button type="button" data-open="work">
-                          <span class="bos-app-symbol" aria-hidden="true"
-                            >▤</span
-                          ><span data-os-copy="work">Work</span>
-                        </button>
-                        <button type="button" data-open="about">
-                          <span class="bos-app-symbol" aria-hidden="true"
-                            >☺</span
-                          ><span data-os-copy="about">About</span>
-                        </button>
-                        <button type="button" data-open="research">
-                          <span class="bos-app-symbol" aria-hidden="true"
-                            >✎</span
-                          ><span data-os-copy="research">Research</span>
-                        </button>
-                      </nav>
-                      <section
-                        class="bos-window"
-                        data-os-label="window"
-                        aria-label="Portfolio window"
-                      >
-                        <div class="bos-titlebar">
-                          <span class="bos-window-title">hello.txt</span
-                          ><button
-                            type="button"
-                            class="bos-close"
-                            data-os-label="close"
-                            aria-label="Close window"
-                          >
-                            ×
-                          </button>
-                        </div>
-                        <div class="bos-window-content">
-                          <span class="bos-small">HELLO, WORLD.</span>
-                          <h3>I'm Mohamed.<br />I make AI useful.</h3>
-                          <p>
-                            From document assistants to multimodal applications,
-                            I turn ideas into working systems.
-                          </p>
-                          <button
-                            type="button"
-                            class="bos-screen-button"
-                            data-open="work"
-                          >
-                            Open my work ↗
-                          </button>
-                        </div>
-                      </section>
-                      <div class="bos-wallpaper" hidden>
-                        <strong>MB.OS</strong
-                        ><span data-os-copy="choose"
-                          >Choose an app to begin.</span
-                        >
-                      </div>
-                    </div>
-                    <div class="bos-taskbar">
-                      <button type="button" data-open="home">
-                        ⌂ <span data-os-copy="desktop">Desktop</span></button
-                      ><span class="bos-status" role="status" aria-live="polite"
-                        >Ready. Insert a project disk.</span
-                      >
-                    </div>
-                    <div class="bos-boot" hidden>
-                      <pre class="bos-boot-text">
-BALLOUCH PERSONAL COMPUTER
-Starting personal edition…</pre
-                      >
-                      <button
-                        type="button"
-                        class="bos-screen-button bos-skip"
-                        data-os-copy="skip"
-                      >
-                        Skip boot ↗
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <div class="bos-hardware-bar">
-                  <span class="bos-model"
-                    >ballouch
-                    <small data-os-copy="hardware">PERSONAL SYSTEM</small></span
-                  ><button
-                    type="button"
-                    class="bos-power"
-                    data-os-label="rebootLabel"
-                    aria-label="Replay computer boot animation"
-                  >
-                    <span class="bos-led"></span
-                    ><span class="bos-app-symbol" aria-hidden="true">⏻</span
-                    ><span data-os-copy="reboot">REBOOT</span>
-                  </button>
-                </div>
-              </div>
-              <div class="bos-stand" aria-hidden="true"></div>
-              <div class="bos-base">
-                <div class="bos-vents" aria-hidden="true"></div>
-                <span class="bos-base-label" data-os-copy="base"
-                  >IDEAS / WORK / REPEAT</span
-                >
-                <div
-                  class="bos-drive"
-                  data-os-label="drive"
-                  aria-label="Project disk drive"
-                >
-                  <span class="bos-drive-slot"></span><i aria-hidden="true"></i>
-                </div>
-              </div>
-              <div
-                class="bos-keyboard"
-                data-os-label="keyboard"
-                aria-label="Portfolio keyboard"
-              >
-                <div class="bos-function-keys">
-                  <button type="button" data-open="work" data-os-copy="work">
-                    WORK</button
-                  ><button type="button" data-open="about" data-os-copy="about">
-                    ABOUT</button
-                  ><button
-                    type="button"
-                    data-open="research"
-                    data-os-copy="research"
-                  >
-                    RESEARCH</button
-                  ><button
-                    type="button"
-                    data-open="contact"
-                    data-os-copy="contact"
-                  >
-                    CONTACT
-                  </button>
-                </div>
-                <div class="bos-key-rows" aria-hidden="true"></div>
-              </div>
-            </div>
-            <aside
-              class="bos-library"
-              data-os-label="collection"
-              aria-label="Project disk collection"
-            >
-              <p class="bos-library-label">
-                <span data-os-copy="collection">THE DISK COLLECTION</span
-                ><br /><span data-os-copy="insert"
-                  >Choose a disk to load ↓</span
-                >
-              </p>
-              <button
-                type="button"
-                class="bos-disk"
-                data-os-project="agents"
-                aria-label="Insert Enterprise AI agents project disk"
-              >
-                <span class="bos-shutter"></span
-                ><span class="bos-disk-paper"
-                  ><small>01 / ENTERPRISE</small
-                  ><strong>Agents<br />at work.</strong
-                  ><em>Exakis Nelite</em></span
-                >
-              </button>
-              <button
-                type="button"
-                class="bos-disk"
-                data-os-project="insurance-rag"
-                aria-label="Insert Insurance knowledge systems project disk"
-              >
-                <span class="bos-shutter"></span
-                ><span class="bos-disk-paper"
-                  ><small>02 / KNOWLEDGE</small
-                  ><strong>Answers,<br />with evidence.</strong
-                  ><em>DXC Technology</em></span
-                >
-              </button>
-              <button
-                type="button"
-                class="bos-disk"
-                data-os-project="chart"
-                aria-label="Insert Multimodal chart intelligence project disk"
-              >
-                <span class="bos-shutter"></span
-                ><span class="bos-disk-paper"
-                  ><small>03 / MULTIMODAL</small
-                  ><strong>Charts,<br />in plain words.</strong
-                  ><em>Chart intelligence</em></span
-                >
-              </button>
-            </aside>
-          </div>
-          <footer class="bos-foot">
-            <span data-os-copy="footer"
-              >OLD-SCHOOL HARDWARE. PRESENT-DAY IDEAS.</span
-            ><button type="button" class="bos-focus" aria-pressed="false">
-              Expand the screen ↗
-            </button>
-          </footer>
         </div>
+        <a class="below" href="#work" data-copy="below"
+          >In a hurry? The same work is on this page ↓</a
+        >
       </section>
       <section id="work" class="section-shell">
         <div class="section-heading">
           <div>
             <p class="eyebrow" data-copy="workEyebrow">02 / SELECTED WORK</p>
-            <h2 data-copy="workTitle">The project directory.</h2>
+            <h2 data-copy="workTitle">The whole filing cabinet.</h2>
           </div>
           <p data-copy="workIntro">
             Enterprise systems and independent projects, from the first document
@@ -420,14 +210,14 @@ Starting personal edition…</pre
       </section>
       <noscript
         ><p class="section-shell">
-          Enable JavaScript to explore the desktop and case studies. You can
-          reach Mohamed through the email and LinkedIn links above.
+          The game and the case studies need JavaScript. You can reach Mohamed
+          through the email and LinkedIn links above.
         </p></noscript
       >
     </main>
     <footer class="site-footer">
       <span>© <span id="year">2026</span> Mohamed Ballouch</span
-      ><a href="#computer" data-copy="backTop">Back to the desktop ↑</a>
+      ><a href="#game" data-copy="backTop">Back to the office ↑</a>
     </footer>
     <dialog id="project-dialog" aria-labelledby="dialog-title">
       <div class="dialog-top">

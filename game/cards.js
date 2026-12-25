@@ -1,0 +1,69 @@
+// The words inside every case file. All facts come from content.js.
+import { projects, experience } from "../content.js";
+import { escapeHTML as esc, localized } from "../views.js";
+
+const words = {
+  en: {
+    open: "Case open",
+    closed: "Case closed",
+    since: "since",
+    to: "to",
+    and: "and",
+    did: "What I built",
+    tools: "Tools",
+    contact: "What are you building?",
+    write: "Write to me at",
+    find: "You can also find me on",
+  },
+  fr: {
+    open: "Affaire en cours",
+    closed: "Affaire classée",
+    since: "depuis",
+    to: "à",
+    and: "et",
+    did: "Ma contribution",
+    tools: "Outils",
+    contact: "Que construisez-vous ?",
+    write: "Écrivez-moi à",
+    find: "Vous pouvez aussi me retrouver sur",
+  },
+};
+
+export const projectTitle = (id, lang) => localized(projects.find((p) => p.id === id).title, lang);
+export const isOpen = (project) => project.year.endsWith("–");
+
+// "DXC Technology · Insurance sector" reads "DXC Technology, insurance sector" in a sentence.
+function where(project, lang) {
+  const w = words[lang];
+  const place = localized(project.context, lang).replace(/ · (\w)(\w*)/, (_, first, rest) => `, ${/^icrosoft/.test(rest) ? first : first.toLowerCase()}${rest}`);
+  const years = isOpen(project) ? `${w.since} ${project.year.slice(0, 4)}` : project.year.replace("–", ` ${w.to} `);
+  return [place, years].filter(Boolean).join(", ");
+}
+
+export function caseHTML(project, lang) {
+  const w = words[lang];
+  const t = (value) => esc(localized(value, lang));
+  return `<h2>${t(project.title)}</h2>
+<p class="where">${esc(where(project, lang))}</p>
+<p class="stamp${isOpen(project) ? " open" : ""}">${isOpen(project) ? w.open : w.closed}</p>
+<p>${t(project.summary)}</p>
+<h3>${w.did}</h3>
+<ul>${project.details.map((d) => `<li>${t(d)}</li>`).join("")}</ul>
+<h3>${w.tools}</h3>
+<p class="tools">${project.tech.map((tool) => `<span>${esc(tool)}</span>`).join("")}</p>`;
+}
+
+export function jobHTML(company, lang) {
+  const job = experience.find((e) => e.company === company);
+  const t = (value) => esc(localized(value, lang).replace(" || ", ` ${words[lang].and} `));
+  return `<h2>${esc(job.company)}</h2>
+<p class="where">${t(job.role)}, ${t(job.dates)}, ${t(job.location)}</p>
+<ul>${job.bullets.map((b) => `<li>${t(b)}</li>`).join("")}</ul>`;
+}
+
+export function contactHTML(lang, title = words[lang].contact) {
+  const w = words[lang];
+  return `<h2>${esc(title)}</h2>
+<p>${w.write} <a href="mailto:ballouch.mo@gmail.com">ballouch.mo@gmail.com</a>.</p>
+<p>${w.find} <a href="https://linkedin.com/in/mohamed-ballouch" target="_blank" rel="noopener noreferrer">LinkedIn</a> ${w.and} <a href="https://github.com/Mohamedballouch" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>`;
+}
