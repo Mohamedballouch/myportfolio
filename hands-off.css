@@ -160,9 +160,6 @@
   letter-spacing: -0.045em;
   text-wrap: balance;
 }
-#ballouch-computer .ho-story h2:focus-visible {
-  outline-offset: 6px;
-}
 #ballouch-computer .ho-screen[data-mode="exam"] h2,
 #ballouch-computer .ho-screen[data-mode="title"] h2 {
   font-size: clamp(44px, 9.4vw, 92px);
@@ -502,6 +499,7 @@
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 #ballouch-computer .ho-word {
   grid-column: 1 / 8;

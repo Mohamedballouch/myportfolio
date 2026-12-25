@@ -96,7 +96,7 @@ export function createHandsOff({
     const screen = element("section", "ho-screen");
     screen.innerHTML = `<div class="ho-bar"><strong></strong><span class="ho-board"></span><span class="ho-lamps" role="img"><b></b>${"<i></i>".repeat(YESES)}</span><span class="ho-tools"><button type="button" data-ho="sound"></button><button type="button" data-ho="pause"></button><button type="button" data-ho="leave"></button></span></div>
       <div class="ho-story"><p class="ho-prompt"><span aria-hidden="true">$ </span><span class="ho-typed"></span><i class="ho-hole" aria-hidden="true"></i></p>
-      <div class="ho-said" role="status"><h2 tabindex="-1"></h2><p></p></div><div class="ho-links"></div></div><div class="ho-eyes" aria-hidden="true"><i></i><i></i></div>`;
+      <div class="ho-said" role="status"><h2></h2><p id="ho-message"></p></div><div class="ho-links"></div></div><div class="ho-eyes" aria-hidden="true"><i></i><i></i></div>`;
     const board = element("div", "ho-keyboard", { role: "group" });
     const keys = Array.from({ length: HOME }, () => {
       const key = element("span", "ho-key", { "aria-hidden": "true" });
@@ -108,7 +108,7 @@ export function createHandsOff({
     const enter = element("span", "ho-key ho-enter", { "aria-hidden": "true" });
     enter.innerHTML = "<b></b>";
     const describe = element("p", "ho-describe", { id: "ho-describe" });
-    word.setAttribute("aria-describedby", "ho-describe");
+    word.setAttribute("aria-describedby", "ho-message ho-describe");
     board.append(...keys, word, step, enter, describe);
     const find = (selector) => screen.querySelector(selector);
     parts = {

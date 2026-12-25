@@ -96,7 +96,7 @@ export const handsOffCopy = {
     won: {
       head: "You can take your hands off now.",
       score: "{0} yeses, {1} nights. Three yeses can be enough.",
-      real: "Nothing was scripted. The cursor is a small reinforcement learner, and your yes was its only reward. Mohamed’s papers use the same family of methods, at full size, on manufacturing and microgrid systems.",
+      real: "Nothing was scripted. The cursor is a small reinforcement learner, and your yes was its only reward. Two of Mohamed’s papers use the same family of methods, with deep networks, on manufacturing and microgrid systems.",
       papers: "Read the papers ↓",
       lab: "See one learn without you ▸",
       contact: "Write to Mohamed ▸",
@@ -205,7 +205,7 @@ export const handsOffCopy = {
     won: {
       head: "Vous pouvez enlever vos mains.",
       score: "{0} oui, {1} nuits. Trois oui peuvent suffire.",
-      real: "Rien n’était écrit d’avance. Le curseur est un petit apprenant par renforcement, et votre oui était sa seule récompense. Les articles de Mohamed appliquent la même famille de méthodes, en grandeur réelle, à des systèmes de production et des micro-réseaux.",
+      real: "Rien n’était écrit d’avance. Le curseur est un petit apprenant par renforcement, et votre oui était sa seule récompense. Deux articles de Mohamed appliquent la même famille de méthodes, avec des réseaux profonds, à des systèmes de production et à des micro-réseaux.",
       papers: "Lire les articles ↓",
       lab: "En voir un apprendre sans vous ▸",
       contact: "Écrire à Mohamed ▸",
