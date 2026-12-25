@@ -68,8 +68,8 @@ The supplied sources link projects to the GitHub profile. Actions are explicitly
 
 To publish after review:
 
-1. Merge the redesign into `main`.
-2. Set **Settings → Pages → Source** to **GitHub Actions**.
+1. Set **Settings → Pages → Source** to **GitHub Actions**. Do this first: with **Deploy from a branch**, GitHub publishes the unbuilt files as soon as `main` changes, and the 3D city cannot load from those.
+2. Merge the redesign into `main`.
 3. Run **Publish portfolio to GitHub Pages** from Actions on `main`.
 
 The publishing workflow is manual and restricted to `main`. Custom-domain DNS settings remain separate.
