@@ -42,7 +42,8 @@ function where(project, lang) {
   return [place, years].filter(Boolean).join(", ");
 }
 
-export function caseHTML(project, lang) {
+// shared(tool) says whether the tool should lead to the evidence board
+export function caseHTML(project, lang, shared = () => false, note = "") {
   const w = words[lang];
   const t = (value) => esc(localized(value, lang));
   return `<h2>${t(project.title)}</h2>
@@ -52,7 +53,7 @@ export function caseHTML(project, lang) {
 <h3>${w.did}</h3>
 <ul>${project.details.map((d) => `<li>${t(d)}</li>`).join("")}</ul>
 <h3>${w.tools}</h3>
-<p class="tools">${project.tech.map((tool) => `<span>${esc(tool)}</span>`).join("")}</p>`;
+<p class="tools">${project.tech.map((tool) => `<span>${shared(tool) ? `<button type="button" data-tool="${esc(tool)}">${esc(tool)}</button>` : esc(tool)}</span>`).join("")}</p>${project.tech.some(shared) ? `<p class="note">${esc(note)}</p>` : ""}`;
 }
 
 export function jobHTML(company, lang) {

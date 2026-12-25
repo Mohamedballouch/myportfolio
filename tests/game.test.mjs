@@ -73,6 +73,24 @@ test("every project has its place in the order and a picture", async () => {
     for (const lang of languages) assert.ok(!/undefined|NaN/.test(picture(id, lang)));
 });
 
+test("the evidence board links cases only by the tools content.js gives them", async () => {
+  const { boardHTML, isShared, links } = await import("../game/board.js");
+  const all = links();
+  assert.ok(all.length >= 5);
+  for (const { tool, ids: at } of all) {
+    assert.ok(at.length > 1 && isShared(tool));
+    const real = projects.filter((p) => p.tech.some((t) => t.split("/").includes(tool))).map((p) => p.id);
+    assert.deepEqual([...at].sort(), real.sort(), tool);
+  }
+  assert.ok(!isShared("BERTopic"));
+  for (const lang of languages) {
+    const html = boardHTML({ lang, w: words[lang], seen: new Set(["churn"]), name: (id) => projectTitle(id, lang), others: [{ id: "phone", name: "x" }] });
+    for (const id of ids) assert.ok(html.includes(`data-go="${id}"`) && html.includes(escapeHTML(projectTitle(id, lang))));
+    assert.equal(html.split(words[lang].seen).length, 2 + (words[lang].opened(1).includes(words[lang].seen) ? 1 : 0));
+    assert.ok(!/undefined|NaN/.test(html));
+  }
+});
+
 test("the stretches of the street join up and all have a name", async () => {
   const { ZONES } = await import("../game/places.js");
   for (const lang of languages) assert.equal(words[lang].zones.length, ZONES.length);

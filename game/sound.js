@@ -89,6 +89,38 @@ export const sfx = {
     if (this.on) tone(210, 0.24, 0.1, "square", 70);
     if (this.on) burst(1700, 1.2, 0.2, 0.05);
   },
+  thunder() {
+    if (!this.on || !ctx) return;
+    // a low roll that comes and goes
+    const t = ctx.currentTime;
+    const s = ctx.createBufferSource();
+    s.buffer = noise;
+    s.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.setValueAtTime(240, t);
+    f.frequency.exponentialRampToValueAtTime(60, t + 5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.5, t + 0.25);
+    g.gain.linearRampToValueAtTime(0.2, t + 0.9);
+    g.gain.linearRampToValueAtTime(0.42, t + 1.5);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 5.2);
+    s.connect(f).connect(g).connect(out);
+    s.start(t, Math.random());
+    s.stop(t + 5.3);
+  },
+  bell() {
+    if (!this.on) return;
+    for (const d of [0, 0.24]) {
+      tone(1568, 0.09, 0.5, "sine", 1560, d);
+      tone(3140, 0.03, 0.22, "sine", 3130, d);
+    }
+  },
+  gulls() {
+    if (!this.on) return;
+    for (let i = 0; i < 5; i++) tone(900 + (i % 2) * 180, 0.045, 0.2, "sawtooth", 620, 0.05 + i * 0.23);
+  },
   ring() {
     if (!this.on) return;
     for (let i = 0; i < 9; i++) tone(i % 2 ? 1180 : 1420, 0.05, 0.05, "triangle", i % 2 ? 1180 : 1420, i * 0.045);

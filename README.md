@@ -5,13 +5,15 @@ A portfolio that opens as a small third-person detective game in 3D. The visitor
 ## The experience
 
 - One building per employer, a workshop with five independent projects, a school and a research lab, and a lit window for every project.
-- Walk with the keyboard, a thumb stick on touch screens, or press the current goal to be walked there. The case list jumps straight to any case.
+- Walk with the keyboard, a thumb stick on touch screens, or press the current goal to be walked there. The case board jumps straight to any case.
 - Each case has its own animated object in the window and opens a case file. The rain stops and the sun rises at the sea front, where the phone leads to contact details.
+- The case board pins up all eight cases and ties them together by the tools they share. Press a tool to follow its string; a shared tool in an open case leads back to the board.
+- The boulevard ends at the coast: the great mosque across the water, a tram that stops for the visitor, gulls that fly off, and lightning far out at sea. The lightning is one soft flash at least fifteen seconds apart, never while a case is open, and off with reduced motion.
 - English/French and light/dark preferences persist locally. The lettering on the windows changes language too.
 - The city loads after the page is readable; a still picture and the opening text stay up until it is ready.
 - The picture gets simpler by itself when a device struggles, and the game pauses when it is off screen.
 - A device that cannot show 3D keeps the opening text and a pointer to the page below.
-- Reduced motion removes camera sway, cuts and transitions.
+- Reduced motion removes camera sway, cuts, transitions and lightning.
 - The page below keeps all projects, employers, skills, publications, education and certifications.
 
 The city is an interface metaphor. There are no AI inference calls, document uploads or fabricated form submissions. The only runtime dependency is [three.js](https://threejs.org) (MIT); every building, person and texture is made in code, without model files.
@@ -41,10 +43,12 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `translations.js`            | Page copy in English and French, including the game’s title and opening line     |
 | `game/city.js`               | The game: walking, camera, light, screen elements, opening cases                 |
 | `game/city-world.js`         | The boulevard, its houses, signs, windows and props                              |
+| `game/city-coast.js`         | The mosque, the tram, gulls, lightning, steam and the strings of bulbs           |
 | `game/city-people.js`        | The walker, the cat, passers-by and cars                                         |
 | `game/city-sky.js`           | Sky, sea, rain, wet ground, mist and the film look                               |
 | `game/city-kit.js`           | Painted textures, lettering and the batcher that keeps draw calls low            |
 | `game/city-paths.js`         | Finds the way along the boulevard; plain JavaScript, tested                      |
+| `game/board.js`              | The case board: finds the shared tools in `content.js` and draws the strings     |
 | `game/places.js`             | Order of the cases and the stretches of the street                               |
 | `game/pictures.js`           | The photo clipped to each file                                                   |
 | `game/city-night.jpg`        | A still of the opening shot, shown while the city loads                          |
@@ -76,4 +80,4 @@ The publishing workflow is manual and restricted to `main`. Custom-domain DNS se
 
 ## Validation
 
-Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.
+Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.

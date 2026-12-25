@@ -10,6 +10,7 @@ import { projects } from "../content.js";
 import { escapeHTML as esc } from "../views.js";
 import { copy } from "../translations.js";
 import { caseHTML, contactHTML, jobHTML, projectTitle, researchHTML, schoolHTML } from "./cards.js";
+import { boardHTML, follow, isShared, tie } from "./board.js";
 import { words } from "./copy.js";
 import { ORDER, ZONES } from "./places.js";
 import { picture } from "./pictures.js";
@@ -18,6 +19,7 @@ import { buildWorld, KERB } from "./city-world.js";
 import { makePaths } from "./city-paths.js";
 import { detective, cat, passer, car } from "./city-people.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
+import { makeCoast } from "./city-coast.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => {
@@ -156,6 +158,7 @@ async function build(root, shell, lang) {
   }
 
   const mist = makeMist(scene);
+  const coast = makeCoast(scene, sky, { gulls: touch ? 7 : 10 });
 
   /* ---- cast ---- */
   const hero = detective();
@@ -230,6 +233,7 @@ async function build(root, shell, lang) {
     composer.setSize(W, H);
     mirror.scale = q.mirror;
     drops.u.scale.value = H * ratio * 1.05;
+    coast.steam.u.scale.value = H * ratio * 1.05;
     mirror.size(W * ratio, H * ratio);
     cam.aspect = W / H;
     cam.updateProjectionMatrix();
@@ -343,8 +347,11 @@ async function build(root, shell, lang) {
     const nx = clamp(you.x + vx, -33, 33);
     const nz = clamp(you.z + vz, -176.5, 11.4);
     const stuck = blocked(you.x, you.z);
-    if (stuck || !blocked(nx, you.z)) you.x = nx;
-    if (stuck || !blocked(you.x, nz)) you.z = nz;
+    if (coast.tram.inside(nx, nz)) held = 0; // let the tram go by
+    else {
+      if (stuck || !blocked(nx, you.z)) you.x = nx;
+      if (stuck || !blocked(you.x, nz)) you.z = nz;
+    }
     const onRoad = (Math.abs(you.x) < 5.1 && you.z > -153) || (you.z < -154.4 && you.z > -166);
     you.y = damp(you.y, onRoad ? 0 : KERB, 14, dt);
     hero.root.position.set(you.x, you.y, you.z);
@@ -490,6 +497,9 @@ async function build(root, shell, lang) {
   const hemiD = [new THREE.Color("#ffd2ae"), new THREE.Color("#5a5048")];
   const keyN = new THREE.Color("#a8d8cf");
   const keyD = new THREE.Color("#ffb074");
+  const flashC = new THREE.Color("#cfe6f2");
+  const cues = { you, eye, storm: false, bell: () => sfx.bell(), cry: () => sfx.gulls() };
+  let thunder = 0;
   const order = world.lamps.map((p) => ({ p, d: 0 }));
   function lightUp(dt) {
     for (const m of mist) {
@@ -511,6 +521,21 @@ async function build(root, shell, lang) {
     hemi.intensity = 1 + hour * 0.2;
     key.color.lerpColors(keyN, keyD, hour);
     key.intensity = 1.05 + hour * 2.1;
+    // one soft flash, never while someone reads, never with reduced motion
+    cues.storm = !calm.matches && mode !== "file" && $(".cases").hidden;
+    coast.steam.mesh.visible = grade > 0;
+    if (coast.step(dt, clock, cues)) thunder = clock + 1.7;
+    if (thunder && clock > thunder) {
+      thunder = 0;
+      sfx.thunder();
+    }
+    const fl = sky.u.flash.value;
+    if (fl) {
+      hemi.intensity += fl * 1.5;
+      key.intensity += fl * 1.7;
+      key.color.lerp(flashC, fl);
+      scene.fog.color.lerp(flashC, fl * 0.16);
+    }
     const mx = you.x * 0.3;
     key.target.position.set(mx, 0, you.z - 6);
     key.position.set(mx + 16 - hour * 8, 30 - hour * 15, you.z - 6 - 26 - hour * 12);
@@ -655,7 +680,7 @@ async function build(root, shell, lang) {
   function fill() {
     const project = projects.find((p) => p.id === current.id);
     const card = project
-      ? `<figure>${picture(project.id, lang)}</figure>${caseHTML(project, lang)}`
+      ? `<figure>${picture(project.id, lang)}</figure>${caseHTML(project, lang, isShared, w.shared)}`
       : { inpt: schoolHTML, lab: researchHTML, phone: contactHTML }[current.id]?.(lang) ?? jobHTML(current.id, lang);
     const next = current.kind === "phone" ? "" : `<button type="button" class="hot" data-do="next">${nextCase().kind === "phone" ? w.last : w.next}</button>`;
     $(".file .in").innerHTML = `${card}<div class="row"><button type="button" data-do="close">${w.back}</button>${next}</div>`;
@@ -699,6 +724,7 @@ async function build(root, shell, lang) {
     if (!$(".cases").hidden) list(false);
     root.classList.add("dark-cut");
     cutting = setTimeout(() => {
+      coast.tram.leave();
       $(".file").hidden = true;
       current = null;
       mode = "play";
@@ -732,20 +758,43 @@ async function build(root, shell, lang) {
     lead();
     renderer.domElement.focus({ preventScroll: true });
   }
+  /* ---- the evidence board ---- */
+  let thread = null;
   function fillList() {
-    const button = (s, note) => `<li><button type="button" data-go="${esc(s.id)}"${seen.has(s.id) ? ' class="seen"' : ""}>${esc(nameOf(s))}${note}</button></li>`;
-    const cases = ORDER.map((id) => button(spots.find((s) => s.id === id), `<small>${seen.has(id) ? w.seen : w.unseen}</small>`));
-    const others = spots.filter((s) => s.kind !== "case").map((s) => button(s, ""));
-    $(".cases .in").innerHTML = `<h2>${w.list}</h2><ul>${cases.join("")}</ul><h3>${w.also}</h3><ul class="also">${others.join("")}</ul><div class="row"><button type="button" data-do="list">${w.closeList}</button></div>`;
+    const others = spots.filter((s) => s.kind !== "case").map((s) => ({ id: s.id, name: nameOf(s) }));
+    $(".cases .in").innerHTML = boardHTML({ lang, w, seen, others, name: (id) => projectTitle(id, lang) });
+    tie($(".board"));
+    trace(thread);
   }
-  function list(show = $(".cases").hidden) {
+  // follow the string of one tool, or let go of it
+  function trace(tool) {
+    thread = tool;
+    const ids = follow($(".board"), { tool });
+    $(".cases .how").textContent = tool ? w.follows(tool, ids.map((id) => projectTitle(id, lang))) : w.how;
+  }
+  function list(show = $(".cases").hidden, tool = null) {
     const c = $(".cases");
-    if (show) fillList();
     c.hidden = !show;
     for (const el of shell.children) if (el !== c) el.inert = show;
-    if (show) c.querySelector("button").focus({ preventScroll: true });
-    else renderer.domElement.focus({ preventScroll: true });
+    if (show) {
+      keys.clear();
+      thread = tool;
+      fillList();
+      c.scrollTop = 0;
+      sfx.paper();
+      c.querySelector(tool ? "[aria-pressed=true]" : "h2").focus({ preventScroll: true });
+    } else (mode === "file" ? $(".file h2") : renderer.domElement).focus({ preventScroll: true });
   }
+  const tieAgain = () => {
+    tie($(".board"));
+    follow($(".board"), { tool: thread });
+  };
+  const board = (e) => (thread ? null : $(".board")?.contains(e.target) ? e.target.closest(".photos li") : null);
+  for (const [t, on] of [["pointerover", 1], ["pointerout", 0], ["focusin", 1], ["focusout", 0]])
+    $(".cases").addEventListener(t, (e) => {
+      const li = !(touch && t.startsWith("pointer")) && board(e);
+      if (li) follow($(".board"), on ? { id: li.dataset.id } : {});
+    });
   const walkTo = (s) => {
     if (mode === "file") close();
     route = pathTo(you, s.pos);
@@ -760,6 +809,13 @@ async function build(root, shell, lang) {
     if (b.dataset.go) {
       begin();
       return travel(spots.find((s) => s.id === b.dataset.go));
+    }
+    if (b.dataset.tool) {
+      // from a case file to the board, or along the board
+      const tool = b.dataset.tool.split("/").find(isShared);
+      if ($(".cases").hidden) return list(true, tool);
+      sfx.clunk();
+      return trace(thread === tool ? null : tool);
     }
     ({ start: begin, list: () => list(), open: () => near && open(near), close, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
   });
@@ -844,7 +900,7 @@ async function build(root, shell, lang) {
   let frames = 0;
   let ringAt = 0;
   let rainAt = 0;
-  const hidden = [rain.mesh, drops.mesh, ...wetParts, sea.mesh, ...mist];
+  const hidden = [rain.mesh, drops.mesh, ...wetParts, sea.mesh, ...mist, coast.steam.mesh];
   function step(dt) {
     clock += dt;
     move(dt);
@@ -889,6 +945,7 @@ async function build(root, shell, lang) {
   }
   const ro = new ResizeObserver(() => {
     layout();
+    if (!$(".cases").hidden) tieAgain();
     if (!running) return;
     shoot(0.016, true);
   });

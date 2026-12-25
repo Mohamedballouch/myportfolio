@@ -20,7 +20,7 @@ const bells = (lang) => `
   ${LABELS.bells[lang].map((n, i) => {
     const x = 54 + i * 77;
     return `<g class="bell" style="--d:${i * 70}ms"><path d="M${x - 3} 40h6v26h-6z" fill="#9a9184"/><path d="M${x - 27} 104c2-26 8-42 27-42s25 16 27 42z" fill="${BRASS}"/><path d="M${x - 27} 104c2-26 8-42 27-42-12 6-16 20-16 42z" fill="#ffe09a"/><path d="M${x - 31} 102h62v7h-62z" fill="#a8741c"/><circle cx="${x}" cy="113" r="6" fill="${INK}"/></g>
-    <path d="M${x - 35} 128h70v20h-70z" fill="${PAPER}"/><text x="${x}" y="143" text-anchor="middle" font-size="16" font-weight="700" fill="${INK}">${n}</text>
+    <path d="M${x - 35} 128h70v20h-70z" fill="${PAPER}"/><text x="${x}" y="143" text-anchor="middle" font-size="12.5" font-weight="700" fill="${INK}">${n}</text>
     <path d="M${x - 14} 154h28v22h-28z" fill="${INK}"/><path class="flag" d="M${x - 10} 157h20v16h-20z" fill="${RED}"/>`;
   }).join("")}`;
 

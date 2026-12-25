@@ -2,12 +2,16 @@
 export const words = {
   en: {
     start: "Start",
-    list: "Case list",
-    closeList: "Close the list",
+    list: "Case board",
+    closeList: "Close the board",
+    how: "Eight cases, tied together by the tools they share. Press a tool to follow its string.",
+    uses: (n) => `${n} cases`,
+    follows: (tool, names) => `${tool} turns up in ${names.length} cases: ${names.join(", ")}.`,
+    shared: "The underlined tools turn up in other cases too.",
     keys: "<b>W A S D</b> or arrows to walk, <b>Shift</b> to run, drag to look, <b>E</b> to open a case",
     run: "Run",
     canvas:
-      "A 3D street in Casablanca at night. Arrow keys walk, E opens what you stand next to, L lists the cases.",
+      "A 3D street in Casablanca at night. Arrow keys walk, E opens what you stand next to, L opens the case board.",
     zones: [
       ["INPT, Rabat", "Engineering degree in computer science, 2016 to 2019"],
       ["3W Media", "Data scientist and machine learning engineer, June to December 2020"],
@@ -32,18 +36,21 @@ export const words = {
     next: "Next case",
     last: "To the phone",
     seen: "Opened",
-    unseen: "Not opened yet",
     also: "Also on the street",
-    slow: "3D runs slowly on this device. The case list has everything.",
+    slow: "3D runs slowly on this device. The case board has everything.",
   },
   fr: {
     start: "Commencer",
-    list: "Liste des dossiers",
-    closeList: "Fermer la liste",
+    list: "Tableau des dossiers",
+    closeList: "Fermer le tableau",
+    how: "Huit dossiers reliés par leurs outils communs. Appuyez sur un outil pour suivre son fil.",
+    uses: (n) => `${n} dossiers`,
+    follows: (tool, names) => `${tool} revient dans ${names.length} dossiers : ${names.join(", ")}.`,
+    shared: "Les outils soulignés reviennent dans d’autres dossiers.",
     keys: "<b>Z Q S D</b> ou les flèches pour marcher, <b>Maj</b> pour courir, glissez pour regarder, <b>E</b> pour ouvrir un dossier",
     run: "Courir",
     canvas:
-      "Une rue de Casablanca en 3D, la nuit. Les flèches font marcher, E ouvre ce qui est à côté de vous, L affiche la liste des dossiers.",
+      "Une rue de Casablanca en 3D, la nuit. Les flèches font marcher, E ouvre ce qui est à côté de vous, L ouvre le tableau des dossiers.",
     zones: [
       ["INPT, Rabat", "Diplôme d’ingénieur en informatique, de 2016 à 2019"],
       ["3W Media", "Data scientist et ingénieur machine learning, de juin à décembre 2020"],
@@ -69,8 +76,7 @@ export const words = {
     next: "Dossier suivant",
     last: "Vers le téléphone",
     seen: "Ouvert",
-    unseen: "Pas encore ouvert",
     also: "Aussi dans la rue",
-    slow: "La 3D est lente sur cet appareil. La liste des dossiers contient tout.",
+    slow: "La 3D est lente sur cet appareil. Le tableau des dossiers contient tout.",
   },
 };

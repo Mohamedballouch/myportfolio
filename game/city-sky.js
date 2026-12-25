@@ -8,7 +8,7 @@ float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return 
 float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<5;i++){ s+=a*noise(p); p=p*2.03+7.1; a*=.5; } return s; }`;
 
 export function makeSky() {
-  const u = { hour: { value: 0 }, time: { value: 0 }, sun: { value: new THREE.Vector3(0.1, 0.09, -1).normalize() }, moon: { value: new THREE.Vector3(0.05, 0.27, -0.96).normalize() } };
+  const u = { hour: { value: 0 }, time: { value: 0 }, sun: { value: new THREE.Vector3(0.1, 0.09, -1).normalize() }, moon: { value: new THREE.Vector3(0.05, 0.27, -0.96).normalize() }, flash: { value: 0 }, strike: { value: new THREE.Vector3(0, 0.2, -1) } };
   const m = new THREE.Mesh(
     new THREE.SphereGeometry(480, 48, 32),
     new THREE.ShaderMaterial({
@@ -16,7 +16,7 @@ export function makeSky() {
       depthWrite: false,
       uniforms: u,
       vertexShader: "varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }",
-      fragmentShader: `uniform float hour, time; uniform vec3 sun, moon; varying vec3 d; ${NOISE}
+      fragmentShader: `uniform float hour, time, flash; uniform vec3 sun, moon, strike; varying vec3 d; ${NOISE}
       void main(){
         vec3 v = normalize(d); float h = clamp(v.y, 0., 1.);
         vec3 night = mix(vec3(.060,.150,.158), vec3(.010,.032,.046), pow(h, .42));
@@ -35,6 +35,7 @@ export function makeSky() {
         c = mix(c, vec3(1.12,1.06,.86) * (.5 + .5 * smoothstep(.2, .75, fbm(v.xy * 46. + 2.))), disc * (1. - hour) * (1. - cl * .6));
         c += vec3(.55,.60,.48) * pow(md, 300.) * .34 * (1. - hour);
         c += hour * (vec3(4.2,2.7,1.4) * smoothstep(.9982, .9990, dot(v, sun)) + vec3(.85,.38,.14) * pow(sd, 70.) + vec3(.20,.08,.03) * pow(sd, 6.));
+        c += flash * (vec3(.16,.24,.27) * (.35 + cl) * smoothstep(0., .1, v.y + .06) + vec3(.62,.80,.88) * (.3 + cl) * pow(max(dot(v, strike), 0.), 14.));
         gl_FragColor = vec4(c, 1.);
       }`,
     }),
@@ -45,13 +46,13 @@ export function makeSky() {
 }
 
 export function makeSea(sky) {
-  const u = { time: { value: 0 }, hour: sky.u.hour, sun: sky.u.sun, moon: sky.u.moon };
+  const u = { time: { value: 0 }, hour: sky.u.hour, sun: sky.u.sun, moon: sky.u.moon, flash: sky.u.flash };
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(900, 420, 1, 1).rotateX(-Math.PI / 2),
     new THREE.ShaderMaterial({
       uniforms: u,
       vertexShader: "varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }",
-      fragmentShader: `uniform float time, hour; uniform vec3 sun, moon; varying vec3 w; ${NOISE}
+      fragmentShader: `uniform float time, hour, flash; uniform vec3 sun, moon; varying vec3 w; ${NOISE}
       void main(){
         vec3 v = normalize(cameraPosition - w); float dist = length(cameraPosition - w);
         vec2 p = w.xz * .22; float e = .08;
@@ -64,6 +65,7 @@ export function makeSea(sky) {
         vec3 r = reflect(-v, n);
         c += mix(vec3(.75,.80,.62) * pow(max(dot(r, moon), 0.), 90.) * 1.4, vec3(2.6,1.3,.55) * pow(max(dot(r, sun), 0.), 70.), hour);
         c = mix(c, mix(vec3(.105,.165,.150), vec3(.70,.30,.18), hour), smoothstep(60., 330., dist));
+        c += flash * vec3(.10,.15,.17) * (.4 + f);
         gl_FragColor = vec4(c, 1.);
       }`,
     }),
