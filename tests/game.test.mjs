@@ -82,3 +82,20 @@ test("the counter counts", () => {
   assert.equal(words.fr.found(2), "2 sur 8 trouvés");
   assert.equal(words.en.found(8), "All eight found");
 });
+
+test("every object throws a shadow, and the paw prints stay in the room", async () => {
+  const { DEPTH, ROOMS, paws } = await import("../game/room-art.js");
+  for (const id of [...ids, "cat"]) assert.ok(DEPTH[id] > 0 && DEPTH[id] < 1, id);
+  for (const [name, room] of Object.entries(ROOMS)) {
+    const spots = [...paws(name).matchAll(/translate\((\S+) (\S+)\)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    assert.ok(spots.length > 2, name);
+    for (const [x, y] of spots) assert.ok(x > 0 && x < room.w && y > room.dado && y < room.h, `${name} ${x} ${y}`);
+  }
+});
+
+test("both lamps are explained in both languages", () => {
+  for (const lang of languages) {
+    assert.ok(words[lang].uv && words[lang].uvIntro);
+    assert.equal(words[lang].uvIntro.split(/(?<=\.) /).length, 2); // small screens drop the first sentence
+  }
+});

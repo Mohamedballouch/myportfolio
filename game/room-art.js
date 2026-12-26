@@ -111,6 +111,16 @@ export const THINGS = [
   { id: "archive", art: () => projector, w: 414, h: 452, wide: [1186, 474, 0.86], mid: [620, 776, 0.92], tall: [470, 958, 0.76] },
 ];
 
+// How far each thing stands out from the wall. The further out, the longer its shadow.
+export const DEPTH = { agents: 0.09, chart: 0.06, "social-data": 0.045, electricity: 0.1, churn: 0.13, bertopic: 0.12, "insurance-rag": 0.2, archive: 0.24, cat: 0.5 };
+
+// Paw prints in invisible ink: from the cabinet, across the tiles, to the projector.
+export const paws = (name) => {
+  const [x0, x1, y] = { wide: [360, 1180, 800], mid: [300, 640, 1180], tall: [250, 520, 1290] }[name];
+  const n = Math.round((x1 - x0) / 74);
+  return range(n, (i) => `<g transform="translate(${x0 + i * 74} ${y + (i % 2 ? 15 : -15)}) rotate(${80 + (i % 2 ? 12 : -12)})"><ellipse cy="7" rx="11" ry="9"/><circle cx="-12" cy="-6" r="4.500"/><circle cx="-4.500" cy="-12" r="4.500"/><circle cx="4.500" cy="-12" r="4.500"/><circle cx="12" cy="-6" r="4.500"/></g>`);
+};
+
 export const cat = `<svg viewBox="0 0 120 130" width="120" height="130" aria-hidden="true"><path class="tail" d="M96 116c30 0 34-30 16-48" fill="none" stroke="#0f0b0b" stroke-width="10" stroke-linecap="round"/><path d="M22 128c-6-34 6-58 22-66-6-9-8-24-6-38l12 11c7-4 16-4 23 0l12-11c2 14 0 29-6 38 18 11 26 38 20 66z" fill="#0f0b0b"/><path d="M22 128c-6-34 6-58 22-66-6-9-8-24-6-38l4 4c-1 12 2 24 8 33-16 12-24 34-20 67z" fill="#4b3a33"/><g fill="#b9ec8f"><path d="M47 47c4-5 9-5 12 0-3 4-9 4-12 0z"/><path d="M64 47c4-5 9-5 12 0-3 4-9 4-12 0z"/></g></svg>`;
 
 // The wall, the tiled dado and the floor. Drawn far wider than any screen.

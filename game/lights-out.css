@@ -55,8 +55,23 @@
   height: 100%;
 }
 .dark .sh {
-  opacity: 0.42;
+  opacity: 0.5;
   will-change: transform;
+  transform-origin: 0 0;
+}
+.dark .sh > g,
+.dark .catsh > svg {
+  filter: blur(3px);
+}
+.dark .catsh {
+  position: absolute;
+  width: 120px;
+  height: 130px;
+  opacity: 0.42;
+  pointer-events: none;
+}
+.dark[data-lights="on"] .catsh {
+  opacity: 0;
 }
 .dark .sh * {
   fill: #120a06;
@@ -166,6 +181,103 @@
   height: 130px;
   transform-origin: 0 0;
   pointer-events: none;
+}
+
+/* the torch in the hand, and everything in the air */
+.dark .air {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(100% - var(--bar, 80px));
+  pointer-events: none;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 1, 1);
+}
+.dark[data-lights="on"] .air {
+  transform: translateY(100%);
+  opacity: 0;
+  transition:
+    transform 0.4s cubic-bezier(0.4, 0, 1, 1),
+    opacity 0s 0.4s;
+}
+
+/* the UV lamp: the room goes violet and the ink lights up */
+.dark .violet {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #5a34ff;
+  mix-blend-mode: multiply;
+  opacity: 0;
+}
+.dark .violet.hue {
+  mix-blend-mode: color;
+}
+.dark[data-lamp="uv"] .violet {
+  opacity: 0.8;
+}
+.dark[data-lamp="uv"] .violet.hue {
+  opacity: 0.86;
+}
+.dark[data-lamp="uv"] .warm {
+  opacity: 0.35;
+}
+.dark .inks {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.dark[data-lamp="uv"] .inks {
+  visibility: visible;
+}
+.dark .inks p {
+  position: absolute;
+  margin: 0;
+  transform: translate(-50%, -50%) rotate(-5deg);
+  text-align: center;
+  color: #d8ff5c;
+  font: 400 calc(var(--pen, 25px) * var(--k)) / 1.02 "Caveat Brush", "Segoe Print", "Bradley Hand", cursive;
+  text-shadow:
+    0 0 calc(3px * var(--k)) #1a0a52,
+    0 0 calc(5px * var(--k)) #1a0a52,
+    0 0 calc(12px * var(--k)) rgba(150, 255, 60, 0.9);
+}
+.dark .inks span {
+  display: inline-block;
+  padding: 0 calc(5px * var(--k));
+  opacity: 0;
+  clip-path: inset(-20% 100% -20% -10%);
+}
+.dark .inks .read span {
+  opacity: 1;
+  clip-path: inset(-20% -10% -20% -10%);
+  transition: clip-path 0.34s linear;
+}
+.dark .inks .read span:nth-child(2) {
+  transition-delay: 0.12s;
+}
+.dark .inks .read span:nth-child(3) {
+  transition-delay: 0.24s;
+}
+.dark .inks .read span:nth-child(4) {
+  transition-delay: 0.36s;
+}
+.dark .inks .read span:nth-child(5) {
+  transition-delay: 0.48s;
+}
+.dark .inks .read span:nth-child(6) {
+  transition-delay: 0.6s;
+}
+.dark .paws {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #8dffd0;
+  filter: drop-shadow(0 0 7px rgba(80, 255, 190, 0.9));
 }
 
 /* darkness and light */
@@ -342,8 +454,42 @@
   font-size: 23px;
   line-height: 1;
 }
-.dark .switch {
+.dark .lamp {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 18px 4px 14px;
+  border: 0;
+  background: #36208f;
+  color: #efe6ff;
+  font-weight: 800;
+  font-size: 23px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dark .lamp i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #a98cff;
+  box-shadow: 0 0 0 4px #1b0c57;
+}
+.dark .lamp:hover {
+  background: #452bb0;
+}
+.dark .lamp[aria-pressed="true"] {
+  background: #d8ff5c;
+  color: #1b0c57;
+}
+.dark .lamp[aria-pressed="true"] i {
+  background: #6a3dff;
+  box-shadow:
+    0 0 0 4px #1b0c57,
+    0 0 14px 6px rgba(106, 61, 255, 0.7);
+}
+.dark .switch {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -657,6 +803,16 @@
     min-height: 44px;
   }
 }
+@media (max-width: 720px), (max-height: 480px) {
+  .dark .inks {
+    --pen: 19px;
+  }
+}
+@media (max-width: 920px) {
+  .dark .slots {
+    display: none;
+  }
+}
 @media (max-width: 720px) {
   .dark .slots {
     display: none;
@@ -670,6 +826,18 @@
   .dark .switch {
     font-size: 20px;
     padding-right: 14px;
+  }
+  .dark .bar {
+    gap: 10px;
+  }
+  .dark .lamp {
+    padding: 4px 14px;
+    flex: none;
+  }
+  .dark .lamp span {
+    font-size: 20px;
+    max-width: 2.6em;
+    text-align: left;
   }
   .dark[data-room="tall"] .card {
     left: 12px;

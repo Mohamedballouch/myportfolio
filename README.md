@@ -6,14 +6,16 @@ A portfolio that opens in a dark room. The power is out, eight projects are some
 
 - Each of the eight projects is an object in the room, such as a set of service bells, a chart with a magnifying glass or a film projector.
 - The torch follows the pointer, a finger or the keyboard focus. Until someone takes it, it wanders from object to object.
+- The torch throws real shadows: each object’s shadow grows and slides away from the light, further for the things that stand out more. Dust drifts through the beam, and the fuse box spits a spark now and then.
+- The UV lamp turns the light violet and shows what is written in invisible ink: the tools used on each project, and the cat’s paw prints.
 - Picking something up opens its case file. The fuse box also offers to put the power back on, and finding all eight does it automatically.
 - A light switch shows the whole room at once, for anyone who would rather not search.
 - English/French and light/dark preferences persist locally. Changing language keeps what was found and the open card.
 - The room rearranges itself for wide, medium and tall screens. On touch screens the page scrolls from the bar and the strip below the room.
-- Reduced motion keeps the torch still until it is moved. The game pauses when it is off screen.
+- Reduced motion keeps the torch still until it is moved, and stops the dust and the sparks. The game pauses when it is off screen.
 - The page below keeps all projects, employers, skills, publications, education and certifications.
 
-The room is an interface metaphor. There are no AI inference calls, document uploads or fabricated form submissions. Everything is drawn with SVG and CSS; there are no image or 3D dependencies.
+The room is an interface metaphor. There are no AI inference calls, document uploads or fabricated form submissions. Everything is drawn with SVG, CSS and one canvas for the torch and the dust; there are no image or 3D dependencies.
 
 ## Develop
 
@@ -38,7 +40,8 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | ---------------------------- | -------------------------------------------------------------------------------- |
 | `content.js`                 | Canonical bilingual projects, experience, skills, education and publication URLs |
 | `translations.js`            | Page copy in English and French, including the game’s title and opening line     |
-| `game/lights-out.js`         | The torch, the light switch, picking things up and the counter                   |
+| `game/lights-out.js`         | The light, its shadows, both lamps, picking things up and the counter            |
+| `game/air.js`                | The torch in the hand, its beam, the dust and the sparks                         |
 | `game/room-art.js`           | The objects, the cat and the room, with their places in each layout              |
 | `game/lights-out.css`        | Styles for the room and its cards                                                |
 | `game/copy.js`               | Everything else the game says, in both languages                                 |
@@ -60,8 +63,8 @@ The supplied sources link projects to the GitHub profile. Actions are explicitly
 
 To publish after review:
 
-1. Merge the redesign into `main`.
-2. Set **Settings → Pages → Source** to **GitHub Actions**.
+1. Set **Settings → Pages → Source** to **GitHub Actions**. Do this first: with **Deploy from a branch**, GitHub publishes the unbuilt files as soon as `main` changes.
+2. Merge the redesign into `main`.
 3. Run **Publish portfolio to GitHub Pages** from Actions on `main`.
 
 The publishing workflow is manual and restricted to `main`. Custom-domain DNS settings remain separate.
