@@ -123,6 +123,37 @@ test("a route goes round what is in the way and ends where it should", async () 
   }
 });
 
+test("the machine view names what is in sight, in both languages, and says that no model is running", async () => {
+  const THREE = await import("three");
+  const { KINDS, drawSight, frameOf } = await import("../game/sight.js");
+  for (const lang of languages) assert.deepEqual(Object.keys(words[lang].kinds).sort(), [...KINDS].sort());
+  assert.match(words.en.sightNote, /no AI model is running/);
+  assert.match(words.fr.sightNote, /aucun modèle d’IA/);
+
+  const cam = new THREE.PerspectiveCamera(50, 1000 / 600, 0.1, 200);
+  cam.position.set(0, 1.6, 0);
+  cam.updateMatrixWorld();
+  const thing = (kind, x, z) => ({ kind, at: [x, 0, z], size: [0.7, 1.8, 0.6] });
+  assert.equal(frameOf(thing("person", 0, 8), cam, 1000, 600), null, "behind the camera");
+  const [x, y, w, h] = frameOf(thing("person", 0, -8), cam, 1000, 600);
+  assert.ok(x > 400 && x + w < 600 && y > 0 && y + h < 600 && h > w);
+
+  // a page that only remembers what was written on it
+  const written = [];
+  const page = new Proxy({}, { get: (o, k) => (k === "measureText" ? (t) => ({ width: t.length * 7 }) : k === "fillText" ? (...a) => written.push(a) : (o[k] ?? (() => {}))), set: (o, k, v) => ((o[k] = v), true) });
+  const crowd = Array.from({ length: 40 }, (_, i) => thing("person", (i % 8) - 4, -6 - i));
+  const keep = [[0, 0, 300, 200]];
+  drawSight(page, crowd, { cam, from: { x: 0, z: 0 }, reach: 20, W: 1000, H: 600, ratio: 1, names: words.en.kinds, max: 9, keep });
+  assert.ok(written.length > 2 && written.length <= 9);
+  const boxes = written.map(([t, a, b]) => [a - 7, b - 11.5, t.length * 7 + 14, 22]);
+  const meet = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+  boxes.forEach((a, i) => {
+    assert.ok(parseInt(written[i][0].match(/(\d+) m$/)[1]) <= 20, "not beyond the reach of the scan");
+    assert.ok(!meet(a, keep[0]), "clear of the buttons");
+    boxes.slice(i + 1).forEach((b) => assert.ok(!meet(a, b), "labels never cover each other"));
+  });
+});
+
 test("three.js is the only runtime dependency, pinned", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   assert.deepEqual(pkg.dependencies, { three: "0.170.0" });

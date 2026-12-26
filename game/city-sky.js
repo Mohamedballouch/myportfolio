@@ -19,7 +19,7 @@ export function makeSky() {
       fragmentShader: `uniform float hour, time, flash; uniform vec3 sun, moon, strike; varying vec3 d; ${NOISE}
       void main(){
         vec3 v = normalize(d); float h = clamp(v.y, 0., 1.);
-        vec3 night = mix(vec3(.060,.150,.158), vec3(.010,.032,.046), pow(h, .42));
+        vec3 night = mix(vec3(.058,.112,.158), vec3(.009,.022,.046), pow(h, .42));
         night += vec3(.30,.25,.12) * exp(-h * 11.) * .55;
         vec3 dawn = mix(vec3(.80,.30,.16), vec3(.60,.33,.21), smoothstep(0., .14, h));
         dawn = mix(dawn, vec3(.20,.29,.31), smoothstep(.08, .42, h)); dawn = mix(dawn, vec3(.04,.13,.19), smoothstep(.36, 1., h));
@@ -27,7 +27,7 @@ export function makeSky() {
         vec2 q = v.xz / (h + .16);
         float cl = smoothstep(.46, .82, fbm(q * 1.25 + vec2(time * .006, 0.)));
         float md = max(dot(v, moon), 0.), sd = max(dot(v, sun), 0.);
-        vec3 cloud = mix(vec3(.055,.105,.112) + vec3(.34,.36,.28) * pow(md, 22.), vec3(.74,.33,.24) + vec3(.7,.34,.12) * pow(sd, 6.), hour);
+        vec3 cloud = mix(vec3(.056,.086,.116) + vec3(.34,.37,.36) * pow(md, 22.), vec3(.74,.33,.24) + vec3(.7,.34,.12) * pow(sd, 6.), hour);
         c = mix(c, cloud, cl * smoothstep(.0, .22, h) * .86);
         vec2 sg = vec2(atan(v.x, -v.z) * 90., v.y * 110.); vec2 sc = fract(sg) - .5; float st = step(.985, hash(floor(sg))) * smoothstep(.13, .02, length(sc)) * (1. - cl) * (1. - hour) * smoothstep(.12, .5, h);
         c += st * vec3(.7,.8,.74);
@@ -60,11 +60,11 @@ export function makeSea(sky) {
         vec3 n = normalize(vec3((a - b) * 2.6, 1., (a - c0) * 2.6));
         float f = pow(1. - max(dot(v, n), 0.), 4.);
         vec3 deep = mix(vec3(.006,.026,.034), vec3(.07,.17,.20), hour);
-        vec3 skyc = mix(vec3(.06,.13,.13), vec3(.60,.27,.17), hour);
+        vec3 skyc = mix(vec3(.055,.10,.14), vec3(.60,.27,.17), hour);
         vec3 c = mix(deep, skyc, f * .85 + .05);
         vec3 r = reflect(-v, n);
         c += mix(vec3(.75,.80,.62) * pow(max(dot(r, moon), 0.), 90.) * 1.4, vec3(2.6,1.3,.55) * pow(max(dot(r, sun), 0.), 70.), hour);
-        c = mix(c, mix(vec3(.105,.165,.150), vec3(.70,.30,.18), hour), smoothstep(60., 330., dist));
+        c = mix(c, mix(vec3(.090,.135,.165), vec3(.70,.30,.18), hour), smoothstep(60., 330., dist));
         c += flash * vec3(.10,.15,.17) * (.4 + f);
         gl_FragColor = vec4(c, 1.);
       }`,
@@ -263,7 +263,7 @@ export function makeMist(scene) {
   g.fillRect(0, -80, 256, 420);
   const map = new THREE.CanvasTexture(c);
   for (let i = 0; i < 18; i++) {
-    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: i % 3 ? "#46635f" : "#8f7248", transparent: true, depthWrite: false, opacity: 0.5, fog: false }));
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: i % 3 ? "#4b5f6d" : "#8f7248", transparent: true, depthWrite: false, opacity: 0.5, fog: false }));
     m.scale.set(13 + (i % 4) * 3, 4.6 + (i % 3), 1);
     m.renderOrder = 6;
     m.userData = { x: ((i * 37) % 17) - 8.5, z: i * 8, v: 0.25 + (i % 5) * 0.07, o: 0.3 + (i % 3) * 0.12 };
@@ -284,9 +284,9 @@ export function makeFilm(hour) {
         vec2 d = vUv - .5; float r2 = dot(d, d);
         vec3 c = vec3(texture2D(tDiffuse, vUv - d * r2 * .005).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + d * r2 * .005).b);
         float l = dot(c, vec3(.299,.587,.114));
-        c = mix(c, c * vec3(.90,1.03,1.03) + vec3(.0,.008,.011), (1. - smoothstep(0., .5, l)) * (1. - hour));
+        c = mix(c, c * vec3(.93,1.0,1.06) + vec3(.0,.005,.011), (1. - smoothstep(0., .5, l)) * (1. - hour));
         c = mix(vec3(l), c, 1.13); c = c * 1.04 - .012;
-        c *= 1. - smoothstep(.16, .62, r2) * .62;
+        c *= 1. - smoothstep(.16, .62, r2) * .46;
         c += (h(vUv * 917. + fract(time) * 61.) - .5) * .034;
         c *= 1. - soft;
         gl_FragColor = vec4(c, 1.);

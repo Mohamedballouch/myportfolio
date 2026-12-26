@@ -51,6 +51,49 @@ const speckle = (g, w, h, amount, r) => {
   g.putImageData(im, 0, 0);
 };
 
+// Turns a painted surface into its relief, so light can catch the grain and the joints.
+export function relief(texture, strength) {
+  const { width: w, height: h } = texture.image;
+  const src = texture.image.getContext("2d").getImageData(0, 0, w, h).data;
+  const at = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4 + 1] / 255;
+  return paint(w, h, (g) => {
+    const im = g.createImageData(w, h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const dx = (at(x - 1, y) - at(x + 1, y)) * strength;
+        const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
+        const l = 1 / Math.hypot(dx, dy, 1);
+        const i = (y * w + x) * 4;
+        im.data[i] = (dx * l * 0.5 + 0.5) * 255;
+        im.data[i + 1] = (dy * l * 0.5 + 0.5) * 255;
+        im.data[i + 2] = (l * 0.5 + 0.5) * 255;
+        im.data[i + 3] = 255;
+      }
+    g.putImageData(im, 0, 0);
+  }, { srgb: false });
+}
+
+// Years of sea air: patches, water runs under the ledges, damp at the foot of the wall, wet tops.
+const WEATHER = `varying vec3 vWp; varying vec3 vWq;
+float wh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(wh(i),wh(i+vec2(1,0)),f.x), mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x), f.y); }
+float wf(vec2 p){ return wn(p) * .55 + wn(p * 2.1 + 4.) * .3 + wn(p * 4.3 + 9.) * .15; }`;
+export function weather(m, k = 1) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = `varying vec3 vWp; varying vec3 vWq;\n${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n vWp = (modelMatrix * vec4(position, 1.)).xyz; vWq = normal;");
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", `#include <common>\n${WEATHER}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        vec2 wq = abs(vWq.x) > .6 ? vWp.zy : vWp.xy; float wall = 1. - smoothstep(.4, .8, abs(vWq.y));
+        float big = wf(wq * .21), fine = wf(wq * 1.7 + 7.), runs = wn(vec2(wq.x * 2.1, wq.y * .13)) * wn(vec2(wq.x * 8.3 + 3., wq.y * .22));
+        float low = smoothstep(2.3, 0., vWp.y + (big - .5) * 2.4) * wall;
+        diffuseColor.rgb *= 1. + ${k.toFixed(2)} * ((big - .5) * .30 - wall * runs * .30 - low * .34);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.78,.80,.70), smoothstep(.52, .76, fine) * .45 * wall * ${k.toFixed(2)});`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor - low * .34 - (1. - wall) * .34, .16, 1.);");
+  };
+  return m;
+}
+
 export function textures() {
   const r = rand(7);
   const plaster = paint(512, 512, (g, w, h) => {
@@ -156,89 +199,8 @@ export function textures() {
         star(8, "#f0c04a");
       }
   });
-  // Eight window panes in one sheet: how a window looks lit, and how much it glows.
-  const pane = (glow) =>
-    paint(1024, 512, (g) => {
-      for (let i = 0; i < 8; i++) {
-        const x = (i % 4) * 256;
-        const y = Math.floor(i / 4) * 256;
-        const lit = i < 6;
-        if (!lit) {
-          g.fillStyle = glow ? "#000" : i === 6 ? "#0b1a1f" : "#122227";
-          g.fillRect(x, y, 256, 256);
-          if (!glow) {
-            const f = g.createLinearGradient(x, y, x + 256, y + 256);
-            f.addColorStop(0.2, "rgba(120,180,180,0)");
-            f.addColorStop(0.5, "rgba(120,180,180,.20)");
-            f.addColorStop(0.6, "rgba(120,180,180,0)");
-            g.fillStyle = f;
-            g.fillRect(x, y, 256, 256);
-          }
-        } else {
-          const tint = [["#ffe6a8", "#f0b45e"], ["#ffd98c", "#d98d3e"], ["#fff0c6", "#ecc27a"], ["#ffcf84", "#c97434"], ["#e6f2cf", "#9fbf8c"], ["#ffe2a0", "#e0a04c"]][i];
-          const f = g.createRadialGradient(x + 128, y + 90, 10, x + 128, y + 128, 210);
-          f.addColorStop(0, tint[0]);
-          f.addColorStop(1, tint[1]);
-          g.fillStyle = f;
-          g.fillRect(x, y, 256, 256);
-          g.fillStyle = "rgba(120,60,30,.55)";
-          if (i !== 2 && i !== 4) {
-            for (const [a, b] of [[0, 46], [210, 46]]) {
-              g.fillRect(x + a, y, b, 256);
-              g.fillStyle = "rgba(255,226,170,.25)";
-              for (let k = 8; k < b; k += 14) g.fillRect(x + a + k, y, 4, 256);
-              g.fillStyle = "rgba(120,60,30,.55)";
-            }
-          }
-          g.fillStyle = "rgba(40,20,16,.86)";
-          if (i === 1) {
-            g.beginPath();
-            g.arc(x + 120, y + 120, 25, 0, 7);
-            g.fill();
-            g.fillRect(x + 84, y + 146, 72, 110);
-          }
-          if (i === 3) {
-            g.fillRect(x + 146, y + 170, 8, 86);
-            g.beginPath();
-            g.moveTo(x + 120, y + 172);
-            g.lineTo(x + 180, y + 172);
-            g.lineTo(x + 164, y + 128);
-            g.lineTo(x + 136, y + 128);
-            g.fill();
-          }
-          if (i === 5) {
-            g.fillRect(x + 60, y + 196, 130, 60);
-            for (let k = 0; k < 7; k++) {
-              g.beginPath();
-              g.ellipse(x + 126 + (k - 3) * 17, y + 176 - Math.abs(3 - k) * -6, 9, 34, (k - 3) * 0.3, 0, 7);
-              g.fill();
-            }
-          }
-          if (i === 4) for (let k = 0; k < 9; k++) g.fillRect(x, y + k * 29, 256, 4);
-        }
-        // glazing bars
-        g.fillStyle = glow ? "#000" : "#1b2422";
-        g.fillRect(x, y, 256, 9);
-        g.fillRect(x, y + 247, 256, 9);
-        g.fillRect(x, y, 9, 256);
-        g.fillRect(x + 247, y, 9, 256);
-        g.fillRect(x + 123, y, 10, 256);
-        g.fillRect(x, y + 84, 256, 8);
-      }
-    }, { repeat: false });
-  // What you see through a shop window: shelves, lamps, people.
+  // The back walls of the shops: shelves and posters. Lamps and customers are added in front by city-rooms.js.
   const shops = paint(1024, 1024, (g) => {
-    const people = (x, y, s, c = "rgba(38,18,12,.94)") => {
-      g.fillStyle = c;
-      g.beginPath();
-      g.arc(x, y - 66 * s, 13 * s, 0, 7);
-      g.fill();
-      g.beginPath();
-      g.moveTo(x - 25 * s, y);
-      g.quadraticCurveTo(x - 27 * s, y - 52 * s, x, y - 53 * s);
-      g.quadraticCurveTo(x + 27 * s, y - 52 * s, x + 25 * s, y);
-      g.fill();
-    };
     const room = (y0, a, b) => {
       const f = g.createLinearGradient(0, y0, 0, y0 + 256);
       f.addColorStop(0, a);
@@ -259,34 +221,16 @@ export function textures() {
         }
       }
     };
-    const lampsAt = (y0, xs) => {
-      for (const x of xs) {
-        g.fillStyle = "#2a130b";
-        g.fillRect(x - 1, y0, 3, 34);
-        const f = g.createRadialGradient(x, y0 + 44, 2, x, y0 + 44, 70);
-        f.addColorStop(0, "rgba(255,246,214,1)");
-        f.addColorStop(0.16, "rgba(255,226,150,.8)");
-        f.addColorStop(1, "rgba(255,200,110,0)");
-        g.fillStyle = f;
-        g.fillRect(x - 70, y0, 140, 120);
-      }
-    };
     room(0, "#a8682c", "#5c2c12"); // cafe
     shelves(0, 2, 46, ["#d9a04a", "#7a2f1a", "#2f5a3c", "#efd9a0", "#a8521f"], 52);
-    lampsAt(0, [160, 390, 640, 870]);
     g.fillStyle = "#3a1a0c";
     g.fillRect(0, 196, 1024, 60);
     g.fillStyle = "#8a4a20";
     g.fillRect(0, 192, 1024, 8);
-    for (const [x, s] of [[150, 1.3], [262, 1.16], [520, 1.36], [800, 1.24], [900, 1.3]]) people(x, 252, s);
     room(256, "#b9d9b0", "#5d8a64"); // pharmacy
     shelves(256, 4, 60, ["#f4fbe8", "#e4f2d8", "#6fb08a", "#c8e0c0", "#d8604a"], 50);
-    people(700, 510, 1.5, "rgba(20,40,34,.92)");
     room(512, "#c98a3c", "#6a3512"); // grocer
     shelves(512, 3, 40, ["#d8552a", "#e8b23a", "#5a8a3a", "#f0dca0", "#8a3a1a"], 54);
-    lampsAt(512, [240, 520, 800]);
-    people(360, 766, 1.36);
-    people(720, 766, 1.26);
     room(768, "#c04a30", "#4a120c"); // cinema foyer
     for (let i = 0; i < 5; i++) {
       g.fillStyle = "#f2dca6";
@@ -297,16 +241,6 @@ export function textures() {
       g.beginPath();
       g.arc(125 + i * 196, 866, 24, 0, 7);
       g.fill();
-    }
-    lampsAt(768, [190, 510, 830]);
-    people(420, 1022, 1.4);
-    people(505, 1022, 1.3);
-    // frames
-    for (let k = 0; k < 4; k++) {
-      g.fillStyle = "#17100c";
-      for (const x of [0, 338, 676, 1012]) g.fillRect(x, k * 256, 12, 256);
-      g.fillRect(0, k * 256, 1024, 10);
-      g.fillRect(0, k * 256 + 246, 1024, 10);
     }
   }, { repeat: false });
   const back = paint(256, 256, (g) => {
@@ -319,7 +253,7 @@ export function textures() {
     g.fillStyle = "rgba(90,40,14,.22)";
     for (let x = 0; x < 256; x += 22) g.fillRect(x, 0, 3, 256);
   }, { repeat: false });
-  return { shops, back, plaster, asphalt, paving, louvre, roller, awning, zellige, panes: pane(false), panesGlow: pane(true) };
+  return { shops, back, plaster, asphalt, paving, louvre, roller, awning, zellige, reliefs: { plaster: relief(plaster, 1.5), asphalt: relief(asphalt, 2.2), paving: relief(paving, 2.6), louvre: relief(louvre, 3), roller: relief(roller, 3) } };
 }
 
 /* ---- the batcher ---- */
@@ -333,6 +267,7 @@ export class Batch {
   }
   // uv: "world" lays the texture over the surface at a fixed scale; [u0,v0,u1,v1] picks a rectangle; null keeps the shape's own
   add(key, geo, m, colour = 0xffffff, uv = "world", scale = 4) {
+    if (geo === CYL && v.setFromMatrixColumn(m, 0).length() < 0.036) geo = PEG; // nobody counts the sides of a rod
     const p = geo.attributes.position;
     const n = geo.attributes.normal;
     const t = geo.attributes.uv;
@@ -372,7 +307,7 @@ export class Batch {
       g.setAttribute("color", new THREE.Float32BufferAttribute(b.c, 3));
       g.setIndex(b.count > 65535 ? new THREE.Uint32BufferAttribute(b.i, 1) : new THREE.Uint16BufferAttribute(b.i, 1));
       const m = new THREE.Mesh(g, materials[b.key]);
-      const flat = ["panes", "glow", "shops", "back"].includes(b.key);
+      const flat = ["panes", "glow", "back"].includes(b.key);
       m.castShadow = cast && !flat;
       m.receiveShadow = receive;
       parent.add(m);
@@ -383,6 +318,7 @@ export class Batch {
 export const BOX = new THREE.BoxGeometry(1, 1, 1);
 export const PLANE = new THREE.PlaneGeometry(1, 1);
 export const CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
+const PEG = new THREE.CylinderGeometry(1, 1, 1, 6);
 export const mat4 = (x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 

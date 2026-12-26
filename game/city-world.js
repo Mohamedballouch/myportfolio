@@ -1,29 +1,116 @@
 // The city: a boulevard in Casablanca from the school gate to the sea, built from parts.
 import * as THREE from "three";
-import { Batch, BOX, PLANE, CYL, mat4, rand, textures, lettering, paint } from "./city-kit.js";
+import { Batch, BOX, PLANE, CYL, mat4, rand, textures, lettering, paint, weather } from "./city-kit.js";
+import { makeRooms, ROOM } from "./city-rooms.js";
+import { BUSH, makeLife, starLight } from "./city-life.js";
 
 export const FRONT = 9; // distance from the middle of the road to the house fronts
 export const KERB = 0.16;
 const CREAM = "#e6dcc2";
+const CLOTH = new THREE.PlaneGeometry(1, 1, 1, 3).translate(0, -0.5, 0);
 const pick = (r, a) => a[Math.floor(r() * a.length)];
+
+// leaves give way when the camera is in among them
+const clearNear = (m) => {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      if (smoothstep(1.7, 3.1, length(vViewPosition)) < fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) + .001) discard;`);
+  };
+  return m;
+};
+
+// the painted wall: a hat, a lens and the name of the place
+const mural = (title) =>
+  paint(1024, 1100, (g, w, h) => {
+    const r = rand(31);
+    g.fillStyle = "#1f5f68";
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#e9d9ae";
+    g.fillRect(0, 700, w, 400);
+    g.strokeStyle = "#e9d9ae";
+    g.lineWidth = 14;
+    g.strokeRect(26, 26, w - 52, h - 52);
+    g.fillStyle = "#e3a63c";
+    g.beginPath();
+    g.arc(660, 330, 210, 0, 7);
+    g.fill();
+    g.fillStyle = "#d9c795";
+    g.fillRect(820, 250, 74, 450);
+    g.fillRect(838, 190, 38, 70);
+    g.beginPath();
+    g.moveTo(838, 190);
+    g.lineTo(857, 140);
+    g.lineTo(876, 190);
+    g.fill();
+    g.fillStyle = "#1f5f68";
+    for (const y of [300, 400, 500]) {
+      g.beginPath();
+      g.arc(857, y, 15, Math.PI, 0);
+      g.fill();
+      g.fillRect(842, y, 30, 34);
+    }
+    // the detective, from behind
+    g.fillStyle = "#17201f";
+    g.beginPath();
+    g.moveTo(180, 700);
+    g.quadraticCurveTo(200, 500, 330, 470);
+    g.lineTo(460, 470);
+    g.quadraticCurveTo(590, 500, 610, 700);
+    g.fill();
+    g.fillRect(345, 390, 100, 100);
+    g.beginPath();
+    g.ellipse(395, 372, 190, 30, -0.05, 0, 7);
+    g.fill();
+    g.beginPath();
+    g.moveTo(298, 368);
+    g.quadraticCurveTo(300, 236, 352, 232);
+    g.quadraticCurveTo(395, 256, 440, 232);
+    g.quadraticCurveTo(494, 236, 494, 360);
+    g.fill();
+    g.fillStyle = "#b5341f";
+    g.fillRect(299, 330, 195, 26);
+    // the title, as large as it will go
+    g.fillStyle = "#a82e1c";
+    g.textAlign = "center";
+    const words = title.toUpperCase().split(" ");
+    const lines = [words.slice(0, -1).join(" "), words.at(-1)];
+    lines.forEach((t, i) => {
+      g.font = "400 200px 'League Gothic', Impact, sans-serif";
+      const k = Math.min(1, 900 / g.measureText(t).width);
+      g.font = `400 ${200 * k}px 'League Gothic', Impact, sans-serif`;
+      g.fillText(t, w / 2, 868 + i * 176);
+    });
+    // flaking
+    g.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < 900; i++) {
+      g.globalAlpha = 0.25 + r() * 0.6;
+      g.beginPath();
+      g.ellipse(r() * w, Math.pow(r(), 0.8) * h, 2 + r() * 15, 2 + r() * 8, r() * 3, 0, 7);
+      g.fill();
+    }
+    g.globalAlpha = 0.2;
+    for (let i = 0; i < 60; i++) g.fillRect(r() * w, 0, 1 + r() * 5, h);
+  }, { repeat: false });
 
 // texts: what the signs that change with the language say, by project id, plus workshop and lab
 export function buildWorld(scene, texts) {
   const tex = textures();
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, ...o });
+  const rooms = makeRooms(tex.shops);
   const M = {
-    plaster: std({ map: tex.plaster, bumpMap: tex.plaster, bumpScale: 1.4 }),
-    smooth: std({ map: tex.plaster, roughness: 0.7 }),
-    paving: std({ map: tex.paving, bumpMap: tex.paving, bumpScale: 2.2, roughness: 0.62 }),
-    louvre: std({ map: tex.louvre, bumpMap: tex.louvre, bumpScale: 2.5, roughness: 0.6 }),
-    roller: std({ map: tex.roller, bumpMap: tex.roller, bumpScale: 2, roughness: 0.45, metalness: 0.5 }),
+    plaster: weather(std({ map: tex.plaster, normalMap: tex.reliefs.plaster })),
+    smooth: weather(std({ map: tex.plaster, roughness: 0.72 }), 0.7),
+    paving: std({ map: tex.paving, normalMap: tex.reliefs.paving, roughness: 0.62 }),
+    louvre: std({ map: tex.louvre, normalMap: tex.reliefs.louvre, roughness: 0.6 }),
+    roller: std({ map: tex.roller, normalMap: tex.reliefs.roller, roughness: 0.45, metalness: 0.5 }),
     awning: std({ map: tex.awning, roughness: 0.8, side: THREE.DoubleSide }),
     zellige: std({ map: tex.zellige, roughness: 0.28 }),
     metal: std({ roughness: 0.42, metalness: 0.75 }),
     wood: std({ roughness: 0.55 }),
-    panes: std({ map: tex.panes, emissiveMap: tex.panesGlow, emissive: 0xffffff, emissiveIntensity: 1.15, roughness: 0.12, metalness: 0.1 }),
+    panes: rooms.material,
+    leaf: clearNear(std({ roughness: 0.6, side: THREE.DoubleSide })),
+    cloth: rooms.sway(std({ roughness: 0.95, side: THREE.DoubleSide })),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
-    shops: new THREE.MeshStandardMaterial({ color: "#0a0c0c", emissiveMap: tex.shops, emissive: 0xffffff, emissiveIntensity: 1.05, roughness: 0.1, metalness: 0.2 }),
     back: new THREE.MeshBasicMaterial({ map: tex.back }),
   };
   M.glow.color.setScalar(2.6);
@@ -35,12 +122,49 @@ export function buildWorld(scene, texts) {
   const moving = [];
   const neons = [];
   const named = []; // signs that can be lettered again
+  const things = []; // what stands still in the street, for the machine view
   const pools = new Batch(1e9);
   const block = (x0, x1, z0, z1) => colliders.push([Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
 
   // light that has already landed: soft pools on walls and ground
   const pool = (m, colour, k) => pools.add("pool", PLANE, m, new THREE.Color(colour).multiplyScalar(k), null);
   const floorPool = (x, z, w, d, colour, k, y = KERB + 0.02) => pool(mat4(x, y, z, w, d, 1, -Math.PI / 2, 0, 0), colour, k);
+
+  const glass = (seed, pw, ph) => new THREE.Color(Math.floor(seed * 256) / 256, pw / 12, ph / 12);
+
+  /* ---- shapes that the Art Deco fronts share ---- */
+  const HALF = new THREE.CylinderGeometry(1, 1, 1, 26, 1, false, -Math.PI / 2, Math.PI);
+  const decks = new Map();
+  // a balcony with rounded corners: its floor, a low solid front, and three streamlined rails
+  const deck = (bw) => {
+    const key = bw.toFixed(2);
+    if (!decks.has(key)) {
+      const R = 0.5;
+      const D = 1.02;
+      const x = bw / 2;
+      const plan = (inset) => {
+        const a = x - inset;
+        const d = D - inset;
+        const q = R - inset;
+        return new THREE.Shape().moveTo(-a, 0).lineTo(-a, d - q).absarc(-a + q, d - q, q, Math.PI, Math.PI / 2, true).lineTo(a - q, d).absarc(a - q, d - q, q, Math.PI / 2, 0, true).lineTo(a, 0);
+      };
+      const up = (shape, h) => new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 7 }).rotateX(-Math.PI / 2).scale(1, 1, -1);
+      const wall = plan(0);
+      wall.holes.push(new THREE.Path(plan(0.09).getPoints(7)));
+      const line = plan(0.045).getPoints(7).map((p) => new THREE.Vector3(p.x, 0, p.y));
+      const rail = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line, false, "catmullrom", 0.02), 34, 0.021, 5);
+      const flip = (g) => {
+        const i = g.index;
+        if (i) for (let k = 0; k < i.count; k += 3) { const t = i.getX(k); i.setX(k, i.getX(k + 2)); i.setX(k + 2, t); }
+        else for (const n of ["position", "uv"]) { const t = g.attributes[n]; for (let k = 0; k < t.count; k += 3) for (let c = 0; c < t.itemSize; c++) { const v = t.getComponent(k, c); t.setComponent(k, c, t.getComponent(k + 2, c)); t.setComponent(k + 2, c, v); } }
+        g.computeVertexNormals();
+        return g;
+      };
+      decks.set(key, { slab: flip(up(plan(0), 0.2)), wall: flip(up(wall, 0.5)), rail });
+    }
+    return decks.get(key);
+  };
+  const dish = new THREE.SphereGeometry(1, 16, 5, 0, Math.PI * 2, 0, 0.62).translate(0, -1, 0);
 
   /* ---- one house, in its own frame: X along the street, Y up, Z out towards the road ---- */
   function house(o) {
@@ -52,11 +176,8 @@ export function buildWorld(scene, texts) {
       r, w, o,
       box: (key, x, y, zz, bw, bh, bd, colour, uv = "world", s = 4) => batch.add(key, BOX, at(mat4(x, y + bh / 2, zz, bw, bh, bd)), colour, uv, s),
       geo: (key, g, x, y, zz, colour, { s = [1, 1, 1], rot = [0, 0, 0], uv = "world", scale = 4 } = {}) => batch.add(key, g, at(mat4(x, y, zz, ...s, ...rot)), colour, uv, scale),
-      pane: (i, x, y, zz, pw, ph) => {
-        const u = (i % 4) / 4;
-        const vv = 1 - (Math.floor(i / 4) + 1) / 2;
-        batch.add("panes", PLANE, at(mat4(x, y + ph / 2, zz, pw, ph, 1)), 0xffffff, [u, vv, u + 0.25, vv + 0.5]);
-      },
+      // the colour of the pane carries its size and a number that decides what the room looks like
+      pane: (kind, x, y, zz, pw, ph, turn = 0) => batch.add("panes", PLANE, at(mat4(x, y + ph / 2, zz, pw, ph, 1, 0, turn, 0)), glass(r(), pw, ph), [kind * 2, 0, kind * 2 + 1, 1]),
       world: (x, y, zz) => new THREE.Vector3(x, y, zz).applyMatrix4(base),
       out: new THREE.Vector3(side < 0 ? 1 : -1, 0, 0),
       wallPool: (x, y, pw, ph, c, k, zz = 0.06) => pool(at(mat4(x, y, zz, pw, ph, 1)), c, k),
@@ -88,9 +209,8 @@ export function buildWorld(scene, texts) {
       },
       window(x, y, ww = 1.15, wh = 1.75, w2 = {}) {
         const lit = w2.lit ?? r() < (o.lit ?? 0.3);
-        const i = lit ? Math.floor(r() * 6) : 6 + Math.floor(r() * 2);
         const T = o.trim ?? CREAM;
-        H.pane(i, x, y, 0.03, ww, wh);
+        H.pane(lit ? ROOM.home : ROOM.dark, x, y, 0.03, ww, wh);
         H.box("smooth", x, y - 0.14, 0.1, ww + 0.36, 0.14, 0.24, T);
         H.box("smooth", x, y + wh, 0.07, ww + 0.3, 0.12, 0.16, T);
         for (const s of [-1, 1]) H.box("smooth", x + s * (ww / 2 + 0.06), y, 0.06, 0.12, wh, 0.13, T);
@@ -104,6 +224,16 @@ export function buildWorld(scene, texts) {
       },
       balcony(x, y, bw) {
         const T = o.trim ?? CREAM;
+        if (o.deco) {
+          const d = deck(bw);
+          H.geo("smooth", d.slab, x, y - 0.24, 0, T);
+          H.geo("smooth", d.wall, x, y - 0.06, 0, tone);
+          for (const k of [0.6, 0.78, 0.96]) H.geo("metal", d.rail, x, y + k, 0, "#1b2624");
+          for (const s of [-1, 1]) H.box("metal", x + s * (bw / 2 - 0.36), y + 0.42, 0.93, 0.03, 0.54, 0.03, "#1b2624");
+          if (r() < 0.34) H.wash(x, y + 0.72, 1.12, bw * 0.7);
+          else if (r() < 0.4) for (let k = 0; k < 3; k++) H.plant(x - bw / 2 + 0.5 + k * (bw - 1) * 0.5, y + 0.02, 0.62, 0.26);
+          return;
+        }
         H.box("smooth", x, y - 0.24, 0.5, bw, 0.18, 1.0, T);
         for (const s of [-1, 1]) H.box("smooth", x + s * (bw / 2 - 0.25), y - 0.62, 0.28, 0.18, 0.4, 0.5, T);
         const iron = "#1b2624";
@@ -123,12 +253,77 @@ export function buildWorld(scene, texts) {
           for (const [yy, hh] of [[0.3, 0.8], [1.35, 1.1]]) H.box("wood", x + (s * dw) / 4, yy, 0.25, dw / 2 - 0.34, hh, 0.04, "#7a4526");
           H.geo("metal", CYL, x + s * 0.12, 1.15, 0.3, "#d8a94a", { s: [0.035, 0.09, 0.035], rot: [Math.PI / 2, 0, 0] });
         }
-        H.pane(lit ? 0 : 6, x, dh + 0.1, 0.235, dw, 0.62);
+        H.pane(lit ? ROOM.hall : ROOM.dark, x, dh + 0.1, 0.235, dw, 0.62);
         H.box("smooth", x, 0, 0.35, dw + 0.9, 0.12, 0.6, "#9b978a");
         if (lit) {
           H.box("glow", x, dh + 1.15, 0.45, 0.24, 0.3, 0.24, "#ffd48a");
           H.wallPool(x, dh, 4.4, 4.6, "#ffc06a", 0.3, 0.24);
           H.floor(x, 1.7, 4.4, 3.6, "#ffc06a", 0.4);
+        }
+      },
+      // a rounded bay running up the front, with a stepped crown: the signature of Casablanca's Art Deco
+      bay(x, R, y0, y1, turnedOn = o.lit ?? 0.3) {
+        const T = o.trim ?? CREAM;
+        const D = R * 0.82;
+        const half = (key, k, y, h, c) => H.geo(key, HALF, x, y + h / 2, 0, c, { s: [R * k, h, D * k] });
+        half("plaster", 1, y0, y1 - y0, tone);
+        half("smooth", 1.12, y0 - 0.26, 0.26, T);
+        half("smooth", 0.8, y0 - 0.5, 0.24, T);
+        for (let f = 0; y0 + (f + 1) * fh < y1 + 0.4; f++) {
+          const y = y0 + f * fh;
+          for (const [d, c] of [[0.74, 1.05], [2.86, 1.05], [3.02, 1.09]]) half("smooth", c, y + d, 0.1, T);
+          for (const a of [-0.88, 0, 0.88]) {
+            const px = x + Math.sin(a) * R * 1.02;
+            const pz = Math.cos(a) * D * 1.02 + 0.03;
+            H.pane(r() < turnedOn ? ROOM.home : ROOM.dark, px, y + 0.98, pz, R * 0.62, 1.78, a * 0.9);
+            for (const s of [-1, 1]) H.geo("smooth", BOX, px + Math.cos(a * 0.9) * s * R * 0.34, y + 1.87, pz - Math.sin(a * 0.9) * s * R * 0.34, T, { s: [0.12, 1.9, 0.14], rot: [0, a * 0.9, 0] });
+          }
+        }
+        half("smooth", 1.16, y1 + 0.3, 0.32, T);
+        half("plaster", 0.98, y1 + 0.6, 0.8, tone);
+        half("smooth", 1.04, y1 + 1.4, 0.16, T);
+        half("plaster", 0.66, y1 + 1.56, 0.7, tone);
+        half("smooth", 0.72, y1 + 2.26, 0.14, T);
+        half("plaster", 0.34, y1 + 2.4, 0.6, tone);
+        H.box("metal", x, y1 + 3, R * 0.12, 0.05, 2.6, 0.05, "#39433f");
+      },
+      // washing on a line
+      wash(x, y, zz, len) {
+        H.box("metal", x, y + 0.02, zz, len + 0.3, 0.012, 0.012, "#c9c9bd");
+        for (let k = 0, a = -len / 2; a < len / 2 - 0.2; k++) {
+          const ww = 0.26 + r() * 0.42;
+          const hh = 0.42 + r() * 0.5;
+          batch.add("cloth", CLOTH, at(mat4(x + a + ww / 2, y, zz, ww, hh, 1)), pick(r, ["#e9e6da", "#d9dfe2", "#9c3f36", "#40627a", "#d7b56a", "#efe9dc", "#5f7f6c"]), null);
+          a += ww + 0.05 + r() * 0.12;
+        }
+      },
+      plant(x, y, zz, s = 0.3) {
+        H.geo("smooth", CYL, x, y + s * 0.4, zz, pick(r, ["#a3573a", "#8f4a30", "#1d5f74", "#c9b48a"]), { s: [s * 0.55, s * 0.8, s * 0.55] });
+        for (let k = 0; k < 2; k++) H.geo("leaf", BUSH, x + (r() - 0.5) * s * 0.4, y + s * (1.2 + k * 0.5), zz, pick(r, ["#2a6a44", "#357a50", "#1f5238"]), { s: [s * 0.9, s * 0.9, s * 0.9], rot: [0, r() * 6, 0] });
+      },
+      // what collects on a flat roof
+      roof() {
+        const y = top + 1.1;
+        const n = Math.round(w / 5);
+        for (let k = 0; k < n; k++) {
+          const x = 1.5 + (w - 3) * ((k + r() * 0.7) / n);
+          const zz = -0.55 - r() * 0.8;
+          const what = r();
+          if (what < 0.5) {
+            const s = 0.42 + r() * 0.16;
+            H.box("metal", x, y, zz, 0.05, 0.72, 0.05, "#7b817c");
+            H.geo("metal", dish, x, y + 0.8, zz + 0.1, "#b9beb6", { s: [s, s * 0.5, s], rot: [-1.15, 0.3 + r() * 0.3, 0] });
+            H.box("metal", x, y + 0.86, zz + 0.36, 0.03, 0.03, 0.4, "#7b817c");
+          } else if (what < 0.68) {
+            H.geo("smooth", CYL, x, y + 0.85, zz - 1, "#5d7f92", { s: [0.6, 1.3, 0.6] });
+            H.geo("smooth", CYL, x, y + 1.55, zz - 1, "#4a6a7c", { s: [0.42, 0.14, 0.42] });
+          } else if (what < 0.86) {
+            for (const s of [-1.1, 1.1]) H.box("metal", x + s, y, zz, 0.05, 1.5, 0.05, "#59615d");
+            H.wash(x, y + 1.42, zz, 2);
+          } else {
+            H.box("metal", x, y, zz, 0.05, 2.6, 0.05, "#59615d");
+            for (let j = 0; j < 4; j++) H.box("metal", x, y + 2.5 - j * 0.22, zz, 1.1 - j * 0.2, 0.03, 0.03, "#59615d");
+          }
         }
       },
       ledge: (y, h2 = 0.3, d = 0.5, x = w / 2, lw = w + 0.4) => H.box("smooth", x, y, d / 2 - 0.1, lw, h2, d, o.trim ?? CREAM),
@@ -141,6 +336,18 @@ export function buildWorld(scene, texts) {
     H.top = top;
     const depth = o.depth ?? 12;
     H.box("plaster", w / 2, -KERB, -depth / 2, w, top + KERB, depth, tone);
+    // the roof: a pale screed, a parapet, a stair hut, a skylight and somebody's chairs
+    H.box("smooth", w / 2, top, -depth / 2, w - 0.3, 0.05, depth - 0.3, "#aaa593");
+    H.box("smooth", w / 2, top, -depth + 0.1, w, 0.9, 0.2, tone);
+    for (const x of [0.1, w - 0.1]) H.box("smooth", x, top, -depth / 2, 0.2, 0.9, depth, tone);
+    if (o.floors > 1 && o.roof !== false && w > 9) {
+      const hx = w * (0.3 + r() * 0.4);
+      H.box("smooth", hx, top, -depth * 0.62, 2.8, 2.5, 2.6, tone);
+      H.box("wood", hx, top, -depth * 0.62 + 1.32, 0.9, 2, 0.05, "#3f5f55");
+      H.box("glow", hx, top + 2.12, -depth * 0.62 + 1.34, 0.34, 0.1, 0.06, "#e0a050");
+      H.box("glow", hx + (hx > w / 2 ? -3.4 : 3.4), top + 0.05, -depth * 0.55, 1.5, 0.22, 1.1, r() < 0.5 ? "#6d5a34" : "#1c2628");
+      H.geo("smooth", CYL, hx + (hx > w / 2 ? -3.2 : 3.2), top + 0.9, -depth * 0.82, "#5d7f92", { s: [0.7, 1.5, 0.7] });
+    }
     H.box("smooth", w / 2, 0, 0.06, w, 0.7, 0.16, o.plinth ?? "#8f8b7c");
     if (o.floors > 1 && !o.bare) {
       H.ledge(gh - 0.2);
@@ -163,6 +370,19 @@ export function buildWorld(scene, texts) {
       H.ledge(top - 0.1, 0.34, 0.8);
       H.box("plaster", w / 2, top + 0.2, -0.2, w, 0.9, 0.4, tone);
       H.ledge(top + 1.05, 0.16, 0.55);
+      if (o.frieze) {
+        H.box("zellige", w / 2, top + 0.32, 0.0, w, 0.62, 0.06, 0xffffff, "world", 1.24);
+        H.box("smooth", w / 2, top + 1.2, -0.1, w * 0.34, 0.8, 0.5, o.trim ?? CREAM);
+        H.box("smooth", w / 2, top + 2, -0.1, w * 0.2, 0.55, 0.5, o.trim ?? CREAM);
+      }
+    }
+    if (o.piers) for (let k = 0; k <= o.piers; k++) H.box("smooth", (w / o.piers) * k, gh - 0.1, 0.16, 0.34, top - gh + 1.5, 0.4, o.trim ?? CREAM);
+    if (o.floors > 1 && o.roof !== false) H.roof();
+    // a cable along the front, the way they all have one
+    if (o.floors > 1) {
+      const pts = [];
+      for (let k = 0; k <= 24; k++) pts.push(H.world((w * k) / 24, gh + 0.34 - Math.abs(Math.sin((k / 24) * Math.PI * Math.max(2, Math.round(w / 6)))) * 0.24, 0.42));
+      batch.add("metal", new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.018, 4), mat4(0, 0, 0), "#0d1210");
     }
     o.build?.(H);
     if (side < 0) block(-60, -FRONT, z, z - w);
@@ -200,7 +420,7 @@ export function buildWorld(scene, texts) {
   const GREEN = "#1f5a49";
   const shop = (H, x, sw, { awning = true, open = false, kind = 0, sign, colour = "#ffe3a6", arabic } = {}) => {
     if (open) {
-      H.geo("shops", PLANE, x, 1.9, 0.13, 0xffffff, { s: [sw, 2.3, 1], uv: [0, 0.75 - kind * 0.25, 1, 1 - kind * 0.25] });
+      H.pane(ROOM.cafe + kind, x, 0.72, 0.13, sw, 2.36);
       H.wallPool(x, 1.8, sw + 2.4, 4.6, "#ffb866", 0.24, 0.15);
       H.floor(x, 1.9, sw + 1.6, 3.8, "#ffbf74", 0.5);
     } else H.box("roller", x, 0.1, 0.12, sw, 3, 0.08, "#6f7a76", null);
@@ -218,7 +438,7 @@ export function buildWorld(scene, texts) {
   };
 
   // left side
-  house({ side: -1, z: 6, w: 32, floors: 1, gh: 9.4, tone: "#cfc7ab", seed: 3, bare: true, plinth: "#9a9584", build(H) {
+  house({ side: -1, z: 6, w: 32, floors: 1, gh: 9.4, tone: "#dcd6c6", seed: 3, bare: true, plinth: "#9a9584", build(H) {
     for (let i = 0; i < 4; i++) H.box("smooth", 16, i * 0.16 - 0.0, 1.35 - i * 0.32, 30 - i * 0.5, 0.17, 1.6, "#b8b29d");
     for (let i = 0; i < 9; i++) {
       const x = 1.8 + i * 3.55;
@@ -227,7 +447,7 @@ export function buildWorld(scene, texts) {
       H.box("smooth", x, 7.5, 1.05, 1.15, 0.36, 1.1, "#ddd3b6");
       if (i < 8 && i !== 4) {
         const wx = x + 1.78;
-        H.pane(i % 3 === 0 ? 0 : 6, wx, 1.7, 0.04, 1.5, 4.6);
+        H.pane(i % 3 === 0 ? ROOM.hall : ROOM.dark, wx, 1.7, 0.04, 1.5, 4.6);
         H.box("smooth", wx, 1.45, 0.12, 1.9, 0.22, 0.3, "#e9e0c6");
         H.box("smooth", wx, 6.3, 0.1, 1.9, 0.25, 0.26, "#e9e0c6");
       }
@@ -242,7 +462,7 @@ export function buildWorld(scene, texts) {
       H.box("wood", 17.78 + s * 0.48, 0.62, 0.32, 0.93, 3.4, 0.12, "#5c3018");
       for (const [yy, hh] of [[0.95, 0.9], [2.1, 1.6]]) H.box("wood", 17.78 + s * 0.48, yy, 0.39, 0.6, hh, 0.04, "#7a4526");
     }
-    H.pane(0, 17.78, 4.1, 0.37, 1.9, 1.1);
+    H.pane(ROOM.hall, 17.78, 4.1, 0.37, 1.9, 1.1);
     H.wallPool(17.78, 3, 7, 7, "#ffc06a", 0.4, 0.4);
     H.floor(17.78, 3.2, 5, 4, "#ffc06a", 0.5);
     doorSpot(H, "inpt", 17.78, "study");
@@ -250,7 +470,7 @@ export function buildWorld(scene, texts) {
     s.pos.x += 1.6;
     s.wide = true;
   } });
-  house({ side: -1, z: -29, w: 14, floors: 4, tone: "#c98f78", trim: "#ecd9b8", shutters: GREEN, seed: 5, lit: 0.4, balconies: (f, c) => c % 2 === 0, build(H) {
+  house({ side: -1, z: -29, w: 14, floors: 4, tone: "#dccdb0", trim: "#f4eee0", shutters: GREEN, seed: 5, lit: 0.4, deco: true, frieze: true, balconies: (f, c) => c % 2 === 0, build(H) {
     shop(H, 3.6, 5, { open: true, sign: "CAFÉ", arabic: "مقهى", colour: "#ffd48a" });
     shop(H, 10.4, 5, { sign: "TABAC", colour: "#ff9d7a" });
     H.wallPool(7, 8, 16, 12, "#ff9a5a", 0.06);
@@ -263,14 +483,15 @@ export function buildWorld(scene, texts) {
     const wedge = new THREE.ExtrudeGeometry(tri, { depth: 11.5, bevelEnabled: false });
     for (let i = 0; i < 5; i++) {
       H.geo("plaster", wedge, 0.3 + i * 6.7, 5.6, -11.8, "#b98a40");
-      H.pane(4, 0.3 + i * 6.7 + 4.6, 6, 0.0 - 0.27, 3, 1.1);
+      H.pane(ROOM.office, 0.3 + i * 6.7 + 4.6, 6, 0.0 - 0.27, 3, 1.1);
       H.box("metal", 0.3 + i * 6.7 + 4.6, 5.92, -0.24, 3.2, 0.08, 0.1, "#2a3331");
     }
     H.box("smooth", 17, 4.1, 0.2, 9.4, 1.02, 0.2, "#141a1a");
     H.sign(texts.workshop, 17, 4.62, 0.34, 0.72, { name: "workshop", space: 10, flicker: 0.05 });
     H.wallPool(17, 4.6, 16, 4, "#ffdf9a", 0.2, 0.32);
   } });
-  house({ side: -1, z: -82, w: 16, floors: 5, tone: "#a9b09b", trim: "#e8e2cc", shutters: "#74382a", seed: 12, lit: 0.38, bands: true, balconies: (f, c) => f % 2 === 1 && c !== 2, build(H) {
+  house({ side: -1, z: -82, w: 16, floors: 5, tone: "#e3ded2", trim: "#f6f2e8", shutters: "#3d6f86", seed: 12, lit: 0.38, bands: true, deco: true, cols: 5, balconies: (f, c) => c === 0 || c === 4, build(H) {
+    H.bay(8, 1.75, H.gh, H.top);
     H.door(8, 1.9, 2.7);
     shop(H, 3, 4, { sign: "BARBIER", colour: "#a6f0d6", open: true, awning: false });
     shop(H, 13, 4, { sign: "PHOTO", colour: "#ffe3a6" });
@@ -297,13 +518,15 @@ export function buildWorld(scene, texts) {
     for (let i = 0; i < 65; i++) H.geo("wood", CYL, 0.2 + i * 0.4, H.top + 0.45, 0.35, i % 2 ? "#1c6b50" : "#17583f", { s: [0.17, 1.5, 0.17], rot: [1.05, 0, 0] });
     H.box("plaster", 13, H.top + 0.2, -1.2, 26, 1.1, 0.4, "#e2d8bb");
   } });
-  house({ side: -1, z: -128, w: 20, floors: 4, tone: "#b7a58c", trim: "#e9ddc0", shutters: "#235a72", seed: 23, lit: 0.36, balconies: (f, c) => (f + c) % 3 === 0, build(H) {
+  house({ side: -1, z: -128, w: 20, floors: 4, tone: "#d8cbb4", trim: "#f3ecdc", shutters: "#235a72", seed: 23, lit: 0.36, deco: true, frieze: true, balconies: (f, c) => (f + c) % 3 === 0, build(H) {
     shop(H, 4.2, 5.4, { sign: "POISSONS", colour: "#9fe3e8" });
     shop(H, 10.6, 5, { open: true, sign: "THÉ", arabic: "أتاي", colour: "#b6ec9c" });
     H.door(16.4);
   } });
   // right side
-  house({ side: 1, z: 6, w: 20, floors: 4, tone: "#b9b39c", trim: "#ebe3ca", shutters: "#70402a", seed: 31, lit: 0.36, balconies: (f, c) => c === 1 || c === 4, build(H) {
+  house({ side: 1, z: 6, w: 20, floors: 4, tone: "#e6e0d2", trim: "#f7f3e9", shutters: "#2f6b5a", seed: 31, lit: 0.36, deco: true, cols: 6, balconies: (f, c) => c === 1 || c === 4, build(H) {
+    H.bay(1.7, 1.45, H.gh, H.top);
+    H.bay(18.3, 1.45, H.gh, H.top);
     shop(H, 5, 6, { open: true, kind: 1, sign: "PHARMACIE", colour: "#7dffb0", awning: false });
     H.door(12.2);
     shop(H, 16.8, 4.6, { sign: "TAILLEUR", colour: "#ffe3a6" });
@@ -311,7 +534,7 @@ export function buildWorld(scene, texts) {
     H.box("glow", 1.2, 4.6, 0.9, 0.16, 1.2, 0.42, "#2be07c");
     H.wallPool(1.4, 5, 7, 7, "#2be07c", 0.24);
   } });
-  house({ side: 1, z: -15, w: 16, floors: 3, tone: "#c56f5c", trim: "#f0d8b6", shutters: "#f0e2c4", seed: 37, lit: 0.3, build(H) {
+  house({ side: 1, z: -15, w: 16, floors: 3, tone: "#c98a70", trim: "#f3e2c6", deco: true, frieze: true, shutters: "#f0e2c4", seed: 37, lit: 0.3, build(H) {
     H.box("wood", 10.4, 0.6, 0.14, 8, 2.6, 0.2, "#2f5a55");
     for (let i = 0; i < 3; i++) {
       const g = H.group(7.8 + i * 2.6, 1.55, 0.34);
@@ -336,13 +559,13 @@ export function buildWorld(scene, texts) {
       for (let k = 0; k < 3; k++) H.box("metal", x, H.top + h - k * 0.35, -2, 1.3 - k * 0.3, 0.04, 0.04, "#58605c");
     }
   } });
-  house({ side: 1, z: -34, w: 26, floors: 6, gh: 5.6, tone: "#7d8883", trim: "#aeb9a9", plinth: "#3a4442", seed: 41, lit: 0.5, cols: 9, noCornice: true, build(H) {
-    for (let i = 0; i <= 18; i++) H.box("smooth", i * (26 / 18), 5.7, 0.2, 0.28, H.top - 5 + (i > 4 && i < 14 ? 4.6 : 0), 0.46, "#aeb9a9");
-    H.box("plaster", 13, H.top, -4, 14, 4.4, 8, "#6f7a76");
-    H.box("plaster", 13, H.top + 4.4, -4.6, 8, 3.4, 6, "#6f7a76");
+  house({ side: 1, z: -34, w: 26, floors: 6, gh: 5.6, tone: "#a9ada9", trim: "#d3d5cc", plinth: "#3a4442", roof: false, seed: 41, lit: 0.5, cols: 9, noCornice: true, build(H) {
+    for (let i = 0; i <= 18; i++) H.box("smooth", i * (26 / 18), 5.7, 0.2, 0.28, H.top - 5 + (i > 4 && i < 14 ? 4.6 : 0), 0.46, "#cfd2c8");
+    H.box("plaster", 13, H.top, -4, 14, 4.4, 8, "#9da29e");
+    H.box("plaster", 13, H.top + 4.4, -4.6, 8, 3.4, 6, "#9da29e");
     H.box("metal", 13, H.top + 7.8, -4.6, 0.2, 7, 0.2, "#9aa59a");
     H.box("glow", 13, H.top + 14.8, -4.6, 0.32, 0.32, 0.32, "#ff3b2a");
-    for (let i = 0; i < 4; i++) H.pane(i % 2 ? 0 : 2, 8.6 + i * 2.95, H.top + 1.2, 0.03, 1.3, 2);
+    for (let i = 0; i < 4; i++) H.pane(ROOM.home, 8.6 + i * 2.95, H.top + 1.2, 0.03, 1.3, 2);
     H.box("smooth", 13, 4.1, 0.24, 26, 1.25, 0.4, "#0e1414");
     H.sign("BLACKSTONE EIT", 13, 4.72, 0.48, 0.78, { space: 8 });
     vitrine(H, "archive", 5.6, 3.2);
@@ -351,40 +574,44 @@ export function buildWorld(scene, texts) {
     H.wallPool(13, 4.7, 22, 5, "#ffe0a0", 0.3, 0.46);
     H.wallPool(13, 12, 24, 16, "#bfe0d0", 0.12, 0.48);
   } });
-  house({ side: 1, z: -61, w: 14, floors: 3, tone: "#d2b48a", trim: "#f0e2c2", shutters: GREEN, seed: 47, lit: 0.4, balconies: (f, c) => c === 1 || c === 2, build(H) {
+  house({ side: 1, z: -61, w: 14, floors: 3, tone: "#e0cba4", trim: "#f6edd8", shutters: GREEN, seed: 47, lit: 0.4, deco: true, frieze: true, balconies: (f, c) => c === 1 || c === 2, build(H) {
     shop(H, 3.6, 5, { open: true, kind: 2, sign: "ÉPICERIE", arabic: "بقالة", colour: "#ffd48a" });
     shop(H, 10.4, 5, { sign: "LIBRAIRIE", colour: "#ffe9c2" });
   } });
-  house({ side: 1, z: -79, w: 28, floors: 5, gh: 5, fh: 3.3, tone: "#cfd0bb", trim: "#eeead6", seed: 53, bare: true, build(H) {
+  house({ side: 1, z: -79, w: 28, floors: 5, gh: 5, fh: 3.3, tone: "#dcdcd0", trim: "#f2f0e6", seed: 53, bare: true, roof: false, build(H) {
     for (let f = 1; f < 5; f++) {
       const y = 5 + (f - 1) * 3.3 + 0.9;
       H.box("smooth", 14, y - 0.45, 0.3, 28.6, 0.35, 0.9, "#eeead6");
       H.box("smooth", 14, y + 1.75, 0.24, 28.4, 0.28, 0.7, "#eeead6");
       for (let i = 0; i < 17; i++) {
         const lit = H.r() < 0.46;
-        H.pane(lit ? [2, 4, 0][Math.floor(H.r() * 3)] : 6, 0.95 + i * 1.63, y, 0.04, 1.55, 1.72);
+        H.pane(lit ? ROOM.office : ROOM.dark, 0.95 + i * 1.63, y, 0.04, 1.55, 1.72);
       }
       H.wallPool(14, y + 0.9, 26, 4, "#fff0c0", 0.08, 0.1);
     }
     for (let i = 0; i < 7; i++) H.box("metal", 4 + i * 3.3, H.top + 1.1, -0.6, 0.1, 1.5, 0.1, "#2a3331");
     H.sign("DXC TECHNOLOGY", 14, H.top + 3.1, -0.5, 1.45, { space: 10, power: 1.7 });
     vitrine(H, "insurance-rag", 6.4, 3);
+    for (const x of [0.4, 3.6, 9.2, 13.4, 22.6, 27.6]) H.box("smooth", x, 0, 0.16, 0.62, 5, 0.42, "#eeeade");
+    H.box("smooth", 14, 4.55, 0.3, 28.4, 0.5, 0.7, "#f2f0e6");
+    for (const [x, ww] of [[1.98, 2.2], [11.3, 3.1], [25.1, 4]]) {
+      H.pane(ROOM.office, x, 1.0, 0.05, ww, 2.7);
+      H.box("smooth", x, 0.86, 0.14, ww + 0.3, 0.14, 0.3, "#f2f0e6");
+      H.floor(x, 1.9, ww + 1.4, 3.4, "#dfeee6", 0.2);
+    }
     H.box("smooth", 18, 3.4, 1.1, 5.4, 0.3, 2.2, "#eeead6");
     H.door(18, 2.2, 2.7, { c: "#24403c" });
     doorSpot(H, "DXC Technology", 18);
-    for (const x of [11.4, 24.4]) {
-      H.geo("smooth", CYL, x, 2.4, 0.1, "#eeead6", { s: [0.75, 0.3, 0.75], rot: [Math.PI / 2, 0, 0] });
-      H.geo("glow", CYL, x, 2.4, 0.18, "#b08a50", { s: [0.56, 0.2, 0.56], rot: [Math.PI / 2, 0, 0] });
-    }
   } });
-  house({ side: 1, z: -108, w: 17, floors: 4, tone: "#a8786a", trim: "#ecd6b4", shutters: "#1f4f5a", seed: 59, lit: 0.36, balconies: (f, c) => (f + c) % 2 === 0, build(H) {
+  house({ side: 1, z: -108, w: 17, floors: 4, tone: "#dfd3bf", trim: "#f5efe2", shutters: "#7a3a2c", seed: 59, lit: 0.36, deco: true, cols: 5, piers: 5, balconies: (f, c) => c === 1 || c === 3, build(H) {
+    H.bay(8.5, 1.5, H.gh, H.top);
     shop(H, 4, 5.6, { sign: "CINÉMA", arabic: "سينما", colour: "#ff7a66", open: true, kind: 3, awning: false });
     H.door(9.6);
     shop(H, 14, 4.4, { sign: "RADIO", colour: "#ffe3a6" });
     blade(H, "CINÉMA", 0.9, 9.4, 6, "#ff6b57");
     H.wallPool(1.4, 9, 8, 9, "#ff5a48", 0.18);
   } });
-  house({ side: 1, z: -128, w: 24, floors: 2, gh: 4.6, fh: 3.4, tone: "#b4bda8", trim: "#e8e6d2", seed: 61, lit: 0.6, cols: 7, build(H) {
+  house({ side: 1, z: -128, w: 24, floors: 2, gh: 4.6, fh: 3.4, tone: "#d5d8cc", trim: "#f0efe4", seed: 61, roof: false, lit: 0.6, cols: 7, build(H) {
     H.geo("smooth", new THREE.SphereGeometry(4.6, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2), 8, H.top + 1.1, -5.6, "#c9d2bd");
     H.geo("glow", new THREE.SphereGeometry(4.66, 8, 18, 1.4, 0.32, 0.15, 1.3), 8, H.top + 1.1, -5.6, "#ffd890");
     H.geo("metal", CYL, 8, H.top + 6.2, -2.6, "#d0c9b4", { s: [0.42, 5, 0.42], rot: [0.75, 0, 0] });
@@ -401,28 +628,55 @@ export function buildWorld(scene, texts) {
     H.floor(17.6, 2, 4, 3, "#66ff8c", 0.18);
   } });
   // the street carries on behind you, but you do not
-  for (const [side, z, w, floors, tone, shutters, seed] of [[-1, 24, 17, 4, "#a86f5c", GREEN, 71], [-1, 42, 17, 3, "#c9bfa2", "#74382a", 72], [-1, 62, 19, 5, "#b7a58c", GREEN, 73], [1, 24, 17, 5, "#c9bfa2", "#235a72", 74], [1, 42, 17, 4, "#c98f78", GREEN, 75], [1, 62, 19, 3, "#a9b09b", "#74382a", 76]]) house({ side, z, w, floors, tone, shutters, seed, lit: 0.36, trim: "#ecdfc0", build(H) { shop(H, w * 0.28, 5, {}); shop(H, w * 0.74, 5, { open: seed % 2 === 0, kind: seed % 4 }); } });
+  for (const [side, z, w, floors, tone, shutters, seed] of [[-1, 24, 17, 4, "#d9c6a8", GREEN, 71], [-1, 42, 17, 3, "#e2ddcf", "#74382a", 72], [-1, 62, 19, 5, "#d6cbb6", GREEN, 73], [1, 24, 17, 5, "#e6e0d2", "#235a72", 74], [1, 42, 17, 4, "#cf9c84", GREEN, 75], [1, 62, 19, 3, "#dcdcd0", "#74382a", 76]]) house({ side, z, w, floors, tone, shutters, seed, lit: 0.36, deco: seed % 2 === 0, frieze: seed % 3 === 0, trim: "#f4eddc", build(H) { shop(H, w * 0.28, 5, {}); shop(H, w * 0.74, 5, { open: seed % 2 === 0, kind: seed % 4 }); } });
   batch.add("plaster", BOX, mat4(0, 10, 80, 60, 20, 10), "#8c7f6c");
   block(-40, 40, 12, 14);
 
   /* ---- behind the first row: the rest of the town ---- */
   {
     const r = rand(77);
+    const far = [];
+    const rim = (x, y, z, w, d, c) => {
+      for (const e of [-1, 1]) {
+        batch.add("smooth", BOX, mat4(x + e * (w / 2 - 0.1), y + 0.3, z, 0.2, 0.7, d), c);
+        batch.add("smooth", BOX, mat4(x, y + 0.3, z + e * (d / 2 - 0.1), w, 0.7, 0.2), c);
+      }
+    };
     for (let i = 0; i < 34; i++) {
       const s = i % 2 ? 1 : -1;
       const z = 10 - Math.floor(i / 2) * 9.6;
       const h = 13 + r() * 16;
       const x = s * (30 + r() * 12);
       const bw = 12 + r() * 6;
-      batch.add("plaster", BOX, mat4(x, h / 2, z, bw, h, 10), pick(r, ["#7f8878", "#8c7f6c", "#8a6a5e", "#77827c"]));
-      for (let f = 0; f < h / 3 - 1; f++)
-        for (let c = 0; c < 3; c++)
-          if (r() < 0.34) {
-            const k = Math.floor(r() * 6);
-            const uv = [(k % 4) / 4, 1 - (Math.floor(k / 4) + 1) / 2, (k % 4) / 4 + 0.25, 1 - Math.floor(k / 4) / 2];
-            batch.add("panes", PLANE, mat4(x - s * (bw / 2 + 0.05), 3 + f * 3, z - 3 + c * 3, 1.2, 1.6, 1, 0, -s * Math.PI / 2, 0), 0xffffff, uv);
-          }
+      const tone = pick(r, ["#d3d0c3", "#c9bca3", "#c2a892", "#c6cbc5"]);
+      far.push([mat4(x, h / 2, z, bw, h, 9.4), tone]);
+      rim(x, h, z, bw, 9.4, tone);
+      // the way up to the roof, and a tank
+      const hx = x + (r() - 0.5) * (bw - 5);
+      batch.add("smooth", BOX, mat4(hx, h + 1.2, z - 2, 3, 2.4, 2.6), tone);
+      if (r() < 0.5) batch.add("glow", BOX, mat4(hx, h + 1.9, z - 0.68, 0.5, 0.16, 0.06), "#c98f45");
+      if (r() < 0.7) batch.add("smooth", CYL, mat4(x + (r() - 0.5) * (bw - 4), h + 0.9, z + 2.4, 0.8, 1.7, 0.8), "#5d7f92");
     }
+    // and the town beyond, as far as the haze lets you see
+    for (const s of [-1, 1])
+      for (let i = 0; i < 9; i++)
+        for (let j = 0; j < 21; j++) {
+          if (r() < 0.1) continue;
+          const h = 8 + r() * 9 + (r() < 0.08 ? 16 : 0);
+          far.push([mat4(s * (52 + i * 15 + r() * 3), h / 2 - 0.3, 132 - j * 14 + r() * 2, 11 + r() * 3, h, 10 + r() * 3), pick(r, ["#cfcabb", "#c6b89e", "#d9d5c8", "#bfa58e", "#c9cdc6"])]);
+        }
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) far.push([mat4(-64 + i * 16, 5 + r() * 4, 92 + j * 15, 12, 12 + r() * 9, 11), pick(r, ["#cfcabb", "#c6b89e", "#d9d5c8"])]);
+    const town = new THREE.InstancedMesh(BOX, rooms.distant(new THREE.MeshStandardMaterial({ roughness: 0.95 })), far.length);
+    const tint = new THREE.Color();
+    far.forEach(([m, c], i) => {
+      town.setMatrixAt(i, m);
+      town.setColorAt(i, tint.set(c));
+    });
+    town.frustumCulled = false;
+    root.add(town);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(560, 420).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#2a3032", roughness: 1 }));
+    ground.position.set(0, -0.3, 33);
+    root.add(ground);
     // a minaret on the skyline
     const mx = -58;
     const mz = -150;
@@ -435,7 +689,7 @@ export function buildWorld(scene, texts) {
   }
 
   /* ---- ground ---- */
-  const asphalt = new THREE.MeshStandardMaterial({ map: tex.asphalt, bumpMap: tex.asphalt, bumpScale: 2.4, roughness: 0.5, metalness: 0.05, color: "#9aa3a2" });
+  const asphalt = new THREE.MeshStandardMaterial({ map: tex.asphalt, normalMap: tex.reliefs.asphalt, roughness: 0.5, metalness: 0.05, color: "#9aa3a2" });
   const flat = (w, d, x, z, m, rep, y = 0) => {
     const g = new THREE.PlaneGeometry(w, d);
     const u = g.attributes.uv;
@@ -479,10 +733,11 @@ export function buildWorld(scene, texts) {
     batch.add("metal", new THREE.ConeGeometry(0.42, 0.3, 16), mat4(x + dx, KERB + 5.16, z + dz), iron);
     batch.add("glow", new THREE.SphereGeometry(0.19, 14, 10), mat4(x + dx, KERB + 4.93, z + dz), "#fff0c4");
     L.head = new THREE.Vector3(x + dx, KERB + 4.95, z + dz);
-    floorPool(x + dx, z + dz, 11, 11, "#ffd88f", 0.62, 0.03);
+    floorPool(x + dx, z + dz, 11, 11, "#ffd29a", 0.5, 0.03);
     if (s) floorPool(x + s * 1.6, z + dz, 5.6, 10, "#ffd88f", 0.34, KERB + 0.03);
     if (s) pool(mat4(s * (FRONT - 0.32), 3.1, z, 10, 8.4, 1, 0, -s * Math.PI / 2, 0), "#ffcf84", 0.5);
     if (s) block(x - 0.15, x + 0.15, z - 0.15, z + 0.15);
+    things.push({ kind: "lamp", at: [x, KERB, z], size: [0.5, 5.4, 0.5] });
     cones.push(L.head);
   }
   const coneMat = new THREE.ShaderMaterial({
@@ -526,12 +781,18 @@ export function buildWorld(scene, texts) {
   bench(6.1, -4, 1);
   bench(-6.1, -83, -1);
   bench(6.1, -120, 1);
+  const planters = [];
   const planter = (x, z) => {
+    planters.push([x, z]);
     batch.add("smooth", BOX, mat4(x, KERB + 0.28, z, 0.7, 0.56, 1.5), "#8f8b7c");
-    for (let k = 0; k < 22; k++) batch.add("wood", new THREE.IcosahedronGeometry(0.2, 0), mat4(x + (r() - 0.5) * 0.5, KERB + 0.66 + r() * 0.34, z + (r() - 0.5) * 1.2, 1, 1, 1, r() * 3, r() * 3, 0), pick(r, ["#1f5a3c", "#2b6e48", "#184a35"]));
+    batch.add("smooth", BOX, mat4(x, KERB + 0.55, z, 0.78, 0.07, 1.58), "#a5a192");
+    for (let k = 0; k < 11; k++) {
+      const s = 0.26 + r() * 0.14;
+      batch.add("leaf", BUSH, mat4(x + (r() - 0.5) * 0.3, KERB + 0.72 + r() * 0.24, z + (k / 10 - 0.5) * 1.25, s, s, s, r() * 6, r() * 6, 0), pick(r, ["#23603f", "#2f7450", "#1a4c36", "#3b7d4c"]));
+    }
     block(x - 0.36, x + 0.36, z - 0.76, z + 0.76);
   };
-  for (const [x, z] of [[6.1, -34.6], [-6.1, -27], [6.1, -76.6], [-6.1, -129.6], [6.1, -123.4]]) planter(x, z);
+  for (const [x, z] of [[6.1, -34.6], [-6.1, -27], [6.1, -74.2], [-6.1, -129.6], [6.1, -123.4]]) planter(x, z);
   // the cafe spills onto the pavement
   for (const [x, z] of [[-6.4, -35], [-6.4, -37.6], [-6.4, -40.2]]) {
     batch.add("metal", CYL, mat4(x, KERB + 0.72, z, 0.36, 0.03, 0.36), "#c9c4b2");
@@ -551,7 +812,7 @@ export function buildWorld(scene, texts) {
     batch.add("metal", CYL, mat4(x, KERB + 0.86, z, 0.27, 0.06, 0.27), "#17211f");
     block(x - 0.26, x + 0.26, z - 0.26, z + 0.26);
   }
-  for (const [x, z, n] of [[8.2, -32, 3], [-8.2, -80, 4], [8.2, -126.3, 3], [8.1, -76, 2]]) for (let k = 0; k < n; k++) batch.add("wood", BOX, mat4(x - (k % 2) * 0.1, KERB + 0.22 + Math.floor(k / 2) * 0.46, z + (k % 2) * 0.75, 0.62, 0.42, 0.62, 0, k * 0.2, 0), "#8a5a34");
+  for (const [x, z, n] of [[8.2, -32, 3], [8.2, -126.3, 3]]) for (let k = 0; k < n; k++) batch.add("wood", BOX, mat4(x - (k % 2) * 0.1, KERB + 0.22 + Math.floor(k / 2) * 0.46, z + (k % 2) * 0.75, 0.62, 0.42, 0.62, 0, k * 0.2, 0), "#8a5a34");
   // newsstand
   {
     const x = 6.1;
@@ -614,11 +875,48 @@ export function buildWorld(scene, texts) {
       leaves.setMatrixAt(i, m);
       trunks.setMatrixAt(i, m);
       block(x - 0.2, x + 0.2, z - 0.2, z + 0.2);
+      things.push({ kind: "palm", at: [x, KERB, z], size: [1.6, 7.6 * s, 1.6] });
       batch.add("smooth", BOX, mat4(x, KERB + 0.03, z, 1.1, 0.08, 1.1), "#4a3a2a");
     });
     leaves.castShadow = trunks.castShadow = true;
     trunks.receiveShadow = true;
     root.add(leaves, trunks);
+  }
+
+  /* ---- the two end walls, seen from the sea ---- */
+  {
+    // a painted advertisement, faded by the salt
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, transparent: true });
+    const wall = new THREE.Mesh(PLANE, mat);
+    wall.scale.set(10.6, 11.4, 1);
+    wall.position.set(-15, 7.6, -148.06);
+    wall.rotation.y = Math.PI;
+    wall.receiveShadow = true;
+    root.add(wall);
+    const letter = (title) => {
+      mat.map?.dispose();
+      mat.map = mural(title);
+      mat.needsUpdate = true;
+    };
+    letter(texts.mural);
+    named.push(["mural", letter]);
+    pool(mat4(-15, 8.4, -148.12, 15, 15, 1, 0, Math.PI, 0), "#ffd29a", 0.34);
+    // the lab: windows and a climbing plant
+    const q = rand(404);
+    for (const y of [1.3, 5.2])
+      for (let k = 0; k < 4; k++) {
+        const x = 11 + k * 2.7;
+        batch.add("panes", PLANE, mat4(x, KERB + y + 0.95, -152.05, 1.3, 1.9, 1, 0, Math.PI, 0), glass(q(), 1.3, 1.9), [q() < 0.5 ? 4 : 0, 0, q() < 0.5 ? 5 : 1, 1].map((n, i, a) => (i === 2 ? a[0] + 1 : n)));
+        batch.add("smooth", BOX, mat4(x, KERB + y - 0.08, -152.14, 1.7, 0.14, 0.26), "#f0efe4");
+        batch.add("smooth", BOX, mat4(x, KERB + y + 1.98, -152.1, 1.6, 0.14, 0.2), "#f0efe4");
+        for (const s of [-1, 1]) batch.add("smooth", BOX, mat4(x + s * 0.72, KERB + y + 0.95, -152.08, 0.14, 1.95, 0.16), "#f0efe4");
+      }
+    batch.add("zellige", BOX, mat4(15, KERB + 0.45, -152.1, 12, 0.9, 0.12), 0xffffff, "world", 1.5);
+    for (let k = 0; k < 46; k++) {
+      const s = 0.3 + q() * 0.34;
+      const h = q();
+      batch.add("leaf", BUSH, mat4(19.4 + (q() - 0.5) * (1.2 + h * 3), KERB + 0.4 + h * 7.4, -152.2 - q() * 0.2, s, s, s, q() * 6, q() * 6, 0), pick(q, ["#23593a", "#2f6f48", "#1d4a32", "#c93a7e"]));
+    }
   }
 
   /* ---- the sea front ---- */
@@ -694,6 +992,9 @@ export function buildWorld(scene, texts) {
     spots.push({ id: "phone", kind: "phone", pos: new THREE.Vector3(x, 0, z + 1.8), look: new THREE.Vector3(x, 1.6, z), out: new THREE.Vector3(0, 0, 1), light: new THREE.Vector3(x, 2.2, z + 0.8) });
   }
 
+  const stars = makeLife({ root, batch, pool, floorPool, block, moving, things });
+  for (const [m, c] of stars) pools.add("star", PLANE, m, c, null);
+
   batch.build(M, root);
   const poolMat = new THREE.MeshBasicMaterial({
     map: paint(128, 128, (g) => {
@@ -713,11 +1014,14 @@ export function buildWorld(scene, texts) {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-  pools.build({ pool: poolMat }, root, { cast: false, receive: false });
+  const starMat = poolMat.clone();
+  starMat.map = starLight();
+  starMat.color = poolMat.color; // one dimmer for both
+  pools.build({ pool: poolMat, star: starMat }, root, { cast: false, receive: false });
 
   const reletter = (next) => named.forEach(([name, letter]) => letter(next[name]));
 
-  return { root, M, tex, reletter, lamps: lamps.map((l) => l.head), spots, colliders, moving, neons, poolMat, coneMat, beamMat };
+  return { root, M, tex, rooms, reletter, lamps: lamps.map((l) => l.head), spots, things, planters, colliders, moving, neons, poolMat, cones: coneMesh, coneMat, beamMat };
 }
 
 /* ---- what stands in each project's window ---- */

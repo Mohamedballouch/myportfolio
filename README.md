@@ -4,16 +4,20 @@ A portfolio that opens as a small third-person detective game in 3D. The visitor
 
 ## The experience
 
+- The game opens with a flight over the rooftops and down to the street. Any key, press or drag skips it.
 - One building per employer, a workshop with five independent projects, a school and a research lab, and a lit window for every project.
 - Walk with the keyboard, a thumb stick on touch screens, or press the current goal to be walked there. The case board jumps straight to any case.
 - Each case has its own animated object in the window and opens a case file. The rain stops and the sun rises at the sea front, where the phone leads to contact details.
 - The case board pins up all eight cases and ties them together by the tools they share. Press a tool to follow its string; a shared tool in an open case leads back to the board.
+- The street is lived in: rooms with people behind the windows, a café, an orange juice cart, a passage of lanterns with a fountain, mopeds, taxis and stray cats.
+- **Machine view** (V) redraws the street as points, by distance from the detective, and puts a box and a name on what is in sight. The names come from the scene itself. No AI model is running, and the screen says so.
+- **Postcard** (P) turns the current view into a picture to save. It is drawn on the visitor’s own device and sent nowhere.
 - The boulevard ends at the coast: the great mosque across the water, a tram that stops for the visitor, gulls that fly off, and lightning far out at sea. The lightning is one soft flash at least fifteen seconds apart, never while a case is open, and off with reduced motion.
 - English/French and light/dark preferences persist locally. The lettering on the windows changes language too.
 - The city loads after the page is readable; a still picture and the opening text stay up until it is ready.
 - The picture gets simpler by itself when a device struggles, and the game pauses when it is off screen.
 - A device that cannot show 3D keeps the opening text and a pointer to the page below.
-- Reduced motion removes camera sway, cuts, transitions and lightning.
+- Reduced motion removes the opening flight, camera sway, cuts, transitions and lightning.
 - The page below keeps all projects, employers, skills, publications, education and certifications.
 
 The city is an interface metaphor. There are no AI inference calls, document uploads or fabricated form submissions. The only runtime dependency is [three.js](https://threejs.org) (MIT); every building, person and texture is made in code, without model files.
@@ -44,10 +48,17 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `game/city.js`               | The game: walking, camera, light, screen elements, opening cases                 |
 | `game/city-world.js`         | The boulevard, its houses, signs, windows and props                              |
 | `game/city-coast.js`         | The mosque, the tram, gulls, lightning, steam and the strings of bulbs           |
-| `game/city-people.js`        | The walker, the cat, passers-by and cars                                         |
+| `game/city-life.js`          | The lantern passage, the blue steps, the juice cart, mopeds, café guests         |
+| `game/city-rooms.js`         | The rooms behind the windows, and the lights of the town further off             |
+| `game/city-people.js`        | The walker, the cat and passers-by                                               |
+| `game/city-car.js`           | Cars and taxis, with rain on the paint                                           |
 | `game/city-sky.js`           | Sky, sea, rain, wet ground, mist and the film look                               |
+| `game/city-lens.js`          | Contact shadows, focus and the points of the machine view                        |
+| `game/city-probes.js`        | Pictures of the street, used for reflections                                     |
 | `game/city-kit.js`           | Painted textures, lettering and the batcher that keeps draw calls low            |
 | `game/city-paths.js`         | Finds the way along the boulevard; plain JavaScript, tested                      |
+| `game/sight.js`              | The boxes and names of the machine view                                          |
+| `game/postcard.js`           | Draws the postcard                                                               |
 | `game/board.js`              | The case board: finds the shared tools in `content.js` and draws the strings     |
 | `game/places.js`             | Order of the cases and the stretches of the street                               |
 | `game/pictures.js`           | The photo clipped to each file                                                   |
@@ -80,4 +91,4 @@ The publishing workflow is manual and restricted to `main`. Custom-domain DNS se
 
 ## Validation
 
-Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.
+Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, the names in the machine view, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.

@@ -15,11 +15,16 @@ import { words } from "./copy.js";
 import { ORDER, ZONES } from "./places.js";
 import { picture } from "./pictures.js";
 import { sfx } from "./sound.js";
+import { drawSight } from "./sight.js";
+import { postcard } from "./postcard.js";
 import { buildWorld, KERB } from "./city-world.js";
 import { makePaths } from "./city-paths.js";
-import { detective, cat, passer, car } from "./city-people.js";
+import { detective, cat, passer } from "./city-people.js";
+import { car, carsWet } from "./city-car.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
 import { makeCoast } from "./city-coast.js";
+import { Lens } from "./city-lens.js";
+import { makeProbes } from "./city-probes.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => {
@@ -40,6 +45,10 @@ const HTML = `
 <div class="goal"><button type="button" data-do="lead"><span class="what"></span><small></small></button><p class="count" role="status"></p></div>
 <canvas class="radar" width="176" height="176" aria-hidden="true"></canvas>
 <button type="button" class="open-list" data-do="list"></button>
+<button type="button" class="sense" data-do="sight" aria-pressed="false"><span></span><kbd>V</kbd></button>
+<button type="button" class="snap" data-do="card"><span></span><kbd>P</kbd></button>
+<canvas class="marks" aria-hidden="true"></canvas>
+<p class="caption" role="status"></p>
 <div class="place" aria-live="polite"><strong></strong><span></span></div>
 <div class="pin" aria-hidden="true"><i></i><b></b></div>
 <button type="button" class="act" data-do="open"><kbd>E</kbd><span></span></button>
@@ -47,6 +56,7 @@ const HTML = `
 <button type="button" class="run"></button>
 <aside class="file" hidden><div class="in"></div></aside>
 <div class="cases" hidden role="dialog"><div class="in"></div></div>
+<div class="card" hidden role="dialog"><div class="in"></div></div>
 <div class="black" aria-hidden="true"></div>
 <p class="hint"></p>`;
 
@@ -83,14 +93,14 @@ async function build(root, shell, lang) {
   renderer.toneMappingExposure = 1.12;
   view.append(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2("#14302f", 0.0125);
+  scene.fog = new THREE.FogExp2("#14262f", 0.0125);
   const cam = new THREE.PerspectiveCamera(52, 1, 0.12, 900);
 
   // three grades of picture; the game drops a grade by itself when a device struggles
   const GRADES = [
-    { ratio: 0.8, mirror: 0.32, shadow: 1024, samples: 0, bloom: true },
-    { ratio: 1.25, mirror: 0.45, shadow: 1024, samples: 2, bloom: true },
-    { ratio: 2, mirror: 0.6, shadow: 2048, samples: 4, bloom: true },
+    { ratio: 0.8, mirror: 0.32, shadow: 1024, samples: 0, shade: 0, focus: 0 },
+    { ratio: 1.25, mirror: 0.45, shadow: 1024, samples: 2, shade: 0.9, focus: 1 },
+    { ratio: 2, mirror: 0.6, shadow: 2048, samples: 4, shade: 1, focus: 1 },
   ];
   let grade = touch ? 1 : 2;
 
@@ -124,7 +134,7 @@ async function build(root, shell, lang) {
 
   const back = new THREE.PointLight("#cfe6da", 3.2, 7, 1.6);
   scene.add(back);
-  const texts = () => ({ ...w.signs, ...Object.fromEntries(ORDER.map((id) => [id, projectTitle(id, lang)])) });
+  const texts = () => ({ ...w.signs, mural: copy[lang].heroTitle, ...Object.fromEntries(ORDER.map((id) => [id, projectTitle(id, lang)])) });
   const world = buildWorld(scene, texts());
   const sky = makeSky();
   const sea = makeSea(sky);
@@ -141,22 +151,7 @@ async function build(root, shell, lang) {
     scene.add(m);
     wetParts.push(m);
   }
-  // soft reflections for paint, brass and glass
-  {
-    const s = new THREE.Scene();
-    s.background = new THREE.Color("#122a2b");
-    for (const [x, y, z, w, h, c, p] of [[-6, 3, -4, 3, 3, "#ffc676", 5], [6, 4, 3, 2, 5, "#ffb060", 4], [0, 7, 0, 8, 1, "#9fd6cf", 1.6], [5, 2, -6, 2, 2, "#ff5a40", 3], [-5, 5, 6, 3, 2, "#ffe0a0", 4]]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.4), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(p) }));
-      m.position.set(x, y, z);
-      m.lookAt(0, 0, 0);
-      s.add(m);
-    }
-    const pm = new THREE.PMREMGenerator(renderer);
-    scene.environment = pm.fromScene(s, 0.03).texture;
-    scene.environmentIntensity = 0.34;
-    pm.dispose();
-  }
-
+  const probes = makeProbes(renderer, scene);
   const mist = makeMist(scene);
   const coast = makeCoast(scene, sky, { gulls: touch ? 7 : 10 });
 
@@ -173,7 +168,7 @@ async function build(root, shell, lang) {
     const side = i % 2 ? 1 : -1;
     return { ...p, x: side * 7.55, lane: side * 7.55, z: -8 - i * 14, v: (i % 3 ? 1 : -1) * (1 + (i % 4) * 0.12) };
   });
-  const parked = [["#20453f", 4.02, -6, 0], ["#d9cda8", -4.02, -20, 0], ["#7a2a22", 4.02, -39, 0], ["#38424a", -4.02, -55, 0], ["#c7b07a", 4.02, -57.5, 0], ["#1f3b4a", 4.02, -88, 0], ["#8f8b7c", -4.02, -93, 0], ["#4a2320", -4.02, -118, 0], ["#2d4a3c", 4.02, -135, 0]];
+  const parked = [["#20453f", 4.02, -6, 0], ["#d9cda8", -4.02, -20, 0], ["#7a2a22", 4.02, -39, 0], ["#38424a", -4.02, -55, 0], ["#c7b07a", 4.02, -57.5, 0], ["#1f3b4a", 4.02, -88, 0], ["#d5d3c8", -4.02, -86.4, 0], ["#4a2320", -4.02, -118, 0], ["#2d4a3c", 4.02, -135, 0]];
   const still = [];
   for (const [c, x, z] of parked) {
     const k = car(c);
@@ -187,7 +182,7 @@ async function build(root, shell, lang) {
   const traffic = [["#b3271e", true, 0.1, 1], ["#b3271e", true, 0.62, -1], ["#d8d2bd", false, 0.42, 1]].map(([c, taxi, at, dir]) => {
     const k = car(c, { taxi, lights: true });
     scene.add(k.root);
-    return { ...k, s: at * 300, dir, v: 8, now: 8 };
+    return { ...k, taxi, s: at * 300, dir, v: 8, now: 8 };
   });
   // the road: down the boulevard, round the corner, along the sea
   const LEN = 74 - CORNER;
@@ -211,17 +206,30 @@ async function build(root, shell, lang) {
   };
 
   /* ---- lens and film ---- */
-  const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: GRADES[grade].samples });
+  const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: GRADES[grade].samples, depthTexture: new THREE.DepthTexture(4, 4) });
   const composer = new EffectComposer(renderer, target);
+  // a cloned target shares its depth with the first one, and a pass may not read the depth it is writing to
+  composer.renderTarget2.depthTexture = new THREE.DepthTexture(2, 2);
   composer.addPass(new RenderPass(scene, cam));
+  const lens = new Lens(cam);
+  composer.addPass(lens);
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.72, 0.92);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const film = makeFilm(sky.u.hour);
   composer.addPass(film);
 
+  const resample = () => {
+    for (const t of [composer.renderTarget1, composer.renderTarget2]) {
+      t.samples = GRADES[grade].samples;
+      t.dispose();
+    }
+  };
+
   let W = 2;
   let H = 2;
+  let marksRatio = 1;
+  let keepClear = []; // where the machine view may not write
   function layout() {
     W = Math.max(2, root.clientWidth);
     H = Math.max(2, root.clientHeight);
@@ -237,6 +245,9 @@ async function build(root, shell, lang) {
     mirror.size(W * ratio, H * ratio);
     cam.aspect = W / H;
     cam.updateProjectionMatrix();
+    marksRatio = Math.min(2, window.devicePixelRatio || 1);
+    keepClear = [".goal", ".radar", ".open-list", ".sense", ".snap", ".caption"].map((q) => $(q)).map((e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetWidth + 8, e.offsetHeight + 8]);
+    Object.assign($(".marks"), { width: W * marksRatio, height: H * marksRatio });
     root.dataset.tall = String(H > W * 1.1);
     root.dataset.low = String(H < 480);
   }
@@ -272,7 +283,13 @@ async function build(root, shell, lang) {
       const k = i / 14;
       const x = x0 + (x1 - x0) * k;
       const z = z0 + (z1 - z0) * k;
-      if (Math.abs(x) > 8.55 && z > -152.4) {
+      // the lantern passage is the one place where you can step off the street
+      if (Math.abs(x) > 8.55 && z > -152.4 && !(x < 0 && x > -16 && Math.abs(z + 80) < (x > -9.8 && x < -8.9 ? 1.2 : 1.7))) {
+        f = (i - 1) / 14;
+        break;
+      }
+      // nor should it end up inside a planter
+      if (i > 3 && world.planters.some(([px, pz]) => Math.abs(x - px) < 0.75 && Math.abs(z - pz) < 1.25)) {
         f = (i - 1) / 14;
         break;
       }
@@ -304,6 +321,7 @@ async function build(root, shell, lang) {
     let want = 0;
     let dir = you.yaw;
     if (len > 0.12) {
+      if (flight >= 0) land();
       route = [];
       after = null;
       len = Math.min(1, len);
@@ -418,6 +436,12 @@ async function build(root, shell, lang) {
   }
 
   /* ---- camera ---- */
+  let flight = -1; // 0 to 1 while the camera comes in over the roofs
+  const land = () => {
+    if (flight >= 0) zone = -1; // say where we are, now that there is somebody to read it
+    flight = -1;
+    root.classList.remove("arrive");
+  };
   const wantEye = new THREE.Vector3();
   const wantAim = new THREE.Vector3();
   function shoot(dt, snap = false) {
@@ -475,8 +499,21 @@ async function build(root, shell, lang) {
       k = 9;
     }
     const t = snap || calm.matches ? 1 : 1 - Math.exp(-dt * k);
-    eye.lerp(wantEye, t);
-    aim.lerp(wantAim, t);
+    if (flight >= 0) {
+      // over the roofs and down to the street
+      flight = Math.min(1, flight + dt / 5);
+      const e = flight * flight * (3 - 2 * flight);
+      const a = (1 - e) * (1 - e);
+      const b = 2 * e * (1 - e);
+      const c = e * e;
+      eye.set(-3 * a + 2.4 * b + wantEye.x * c, 27 * a + 14 * b + wantEye.y * c, 48 * a + 24 * b + wantEye.z * c);
+      const g = smooth(0.35, 1, flight);
+      aim.set(wantAim.x * g, 7 + (wantAim.y - 7) * g, -46 + (wantAim.z + 46) * g);
+      if (flight === 1) land();
+    } else {
+      eye.lerp(wantEye, t);
+      aim.lerp(wantAim, t);
+    }
     fov += (f - fov) * (snap ? 1 : 1 - Math.exp(-dt * 3));
     cam.position.copy(eye);
     if (mode === "play" && !calm.matches) {
@@ -484,6 +521,11 @@ async function build(root, shell, lang) {
       cam.position.x += Math.sin(clock * 0.9) * 0.012;
     }
     cam.lookAt(aim);
+    // film shots are shallow, the walk is sharp
+    const soft = GRADES[grade].focus * (mode === "title" ? 0.4 : mode === "file" && current && !current.wide ? 0.42 : 0);
+    lens.blur = damp(lens.blur, soft, snap ? 60 : 3, snap ? 1 : dt);
+    lens.focus = mode === "file" && current ? eye.distanceTo(current.look) - 0.3 : Math.hypot(you.x - eye.x, you.z - eye.z, 1);
+    lens.shade = GRADES[grade].shade;
     if (Math.abs(cam.fov - fov) > 0.02) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
@@ -491,38 +533,39 @@ async function build(root, shell, lang) {
   }
 
   /* ---- the hour, the lamps ---- */
-  const fogN = new THREE.Color("#15312f");
+  const fogN = new THREE.Color("#152833");
   const fogD = new THREE.Color("#9a5334");
-  const hemiN = [new THREE.Color("#6fb0ab"), new THREE.Color("#1c2622")];
+  const hemiN = [new THREE.Color("#7fa3bd"), new THREE.Color("#26231f")];
   const hemiD = [new THREE.Color("#ffd2ae"), new THREE.Color("#5a5048")];
-  const keyN = new THREE.Color("#a8d8cf");
+  const keyN = new THREE.Color("#b3cee6");
   const keyD = new THREE.Color("#ffb074");
   const flashC = new THREE.Color("#cfe6f2");
   const cues = { you, eye, storm: false, bell: () => sfx.bell(), cry: () => sfx.gulls() };
   let thunder = 0;
   const order = world.lamps.map((p) => ({ p, d: 0 }));
-  function lightUp(dt) {
+  // set: the hour to use at once, for the pictures that shiny things reflect
+  function lightUp(dt, set) {
     for (const m of mist) {
       const d = m.userData;
       const z = eye.z - 10 - ((((d.z + clock * d.v - eye.z) % 144) + 144) % 144) + 20;
       m.position.set(d.x + Math.sin(clock * 0.07 + d.z) * 2, m.scale.y * 0.4, z);
-      m.material.opacity = d.o * (1 - hour) * smooth(5, 16, Math.abs(z - eye.z));
+      m.material.opacity = d.o * (1 - hour) * smooth(5, 16, Math.abs(z - eye.z)) * (0.25 + 0.75 * Math.cos(look.yaw) ** 2);
       m.material.rotation = Math.sin(clock * 0.04 + d.z) * 0.06;
     }
     const z = mode === "title" ? 0 : you.z;
-    hour = damp(hour, smooth(-138, -164, z), 1.2, dt);
+    hour = set ?? damp(hour, smooth(-138, -164, z), 1.2, dt);
     sky.u.hour.value = hour;
     sky.u.time.value = clock;
     sea.u.time.value = clock;
     scene.fog.color.lerpColors(fogN, fogD, hour);
-    scene.fog.density = 0.0125 - hour * 0.0055;
+    scene.fog.density = (0.0125 - hour * 0.0055) * (flight >= 0 ? 0.45 + 0.55 * smooth(0.3, 1, flight) : 1);
     hemi.color.lerpColors(hemiN[0], hemiD[0], hour);
     hemi.groundColor.lerpColors(hemiN[1], hemiD[1], hour);
-    hemi.intensity = 1 + hour * 0.2;
+    hemi.intensity = 1.05;
     key.color.lerpColors(keyN, keyD, hour);
-    key.intensity = 1.05 + hour * 2.1;
+    key.intensity = 1.7 + hour * 1.5;
     // one soft flash, never while someone reads, never with reduced motion
-    cues.storm = !calm.matches && mode !== "file" && $(".cases").hidden;
+    cues.storm = !calm.matches && mode !== "file" && !sight && $(".cases").hidden && $(".card").hidden;
     coast.steam.mesh.visible = grade > 0;
     if (coast.step(dt, clock, cues)) thunder = clock + 1.7;
     if (thunder && clock > thunder) {
@@ -543,8 +586,10 @@ async function build(root, shell, lang) {
     world.coneMat.uniforms.power.value = 0.3 * dim;
     world.beamMat.uniforms.power.value = 0.2 * dim;
     world.poolMat.color.setScalar(1.05 * (1 - hour * 0.8));
-    world.M.panes.emissiveIntensity = 1.15 - hour * 0.6;
-    world.M.shops.emissiveIntensity = 1.05 - hour * 0.6;
+    world.M.panes.emissiveIntensity = 1.25 - hour * 0.8;
+    world.rooms.u.roomTime.value = clock;
+    world.rooms.u.lit.value = 1 - hour * 0.85;
+    carsWet(rain.u.amount.value);
     world.M.glow.color.setScalar(2.6 - hour * 1.1);
     for (const n of world.neons) n.mat.color.setScalar(n.base * (1 - hour * 0.45) * (n.flicker && Math.sin(clock * 37 + n.seed) + Math.sin(clock * 11.3 + n.seed * 2) > 2 - n.flicker * 2.4 ? 0.35 : 1));
     rain.u.time.value = clock;
@@ -557,7 +602,7 @@ async function build(root, shell, lang) {
     drops.u.amount.value = rain.u.amount.value;
     drops.mesh.visible = rain.mesh.visible;
     mirror.u.rain.value = rain.u.amount.value;
-    scene.environmentIntensity = 0.34 + hour * 0.3;
+    scene.environmentIntensity = 0.95 - hour * 0.3;
     bloom.strength = 0.42 - hour * 0.16;
 
     for (const o of order) o.d = Math.hypot(o.p.x - you.x, o.p.z - you.z);
@@ -597,7 +642,13 @@ async function build(root, shell, lang) {
     v.project(cam);
     const show = mode === "play" && v.z < 1 && Math.abs(v.x) < 0.96 && Math.abs(v.y) < 0.96 && far > 3;
     p.style.opacity = show ? 1 : 0;
-    if (show) p.style.transform = `translate(${((v.x + 1) / 2) * W}px,${((1 - v.y) / 2) * H}px)`;
+    if (show) {
+      let px = ((v.x + 1) / 2) * W;
+      const py = ((1 - v.y) / 2) * H;
+      // step aside for the compass and the buttons under it
+      for (const [x, y, wide, high] of keepClear.slice(1, 5)) if (px + 26 > x && px - 26 < x + wide && py + 40 > y && py - 14 < y + high) px = x - 26;
+      p.style.transform = `translate(${px}px,${py}px)`;
+    }
     p.lastElementChild.textContent = `${Math.round(far)} m`;
     const g = radar;
     const R = 88;
@@ -640,8 +691,9 @@ async function build(root, shell, lang) {
     g.beginPath();
     g.arc(R, R, 85, 0, 7);
     g.stroke();
-    const here = ZONES.findIndex(([a, b]) => you.z <= a && you.z > b);
-    if (here >= 0 && here !== zone) {
+    // the passage is off the street, so it has its own name
+    const here = you.x < -9.4 && Math.abs(you.z + 80) < 2 ? ZONES.length : ZONES.findIndex(([a, b]) => you.z <= a && you.z > b);
+    if (here >= 0 && here !== zone && flight < 0) {
       zone = here;
       zoneTimer = 5.2;
       nameZone();
@@ -656,8 +708,9 @@ async function build(root, shell, lang) {
     $(".count").textContent = w.opened(seen.size);
   }
   function nameZone() {
-    $(".place strong").textContent = w.zones[zone][0];
-    $(".place span").textContent = w.zones[zone][1];
+    const [name, about] = w.zones[zone] ?? w.passage;
+    $(".place strong").textContent = name;
+    $(".place span").textContent = about;
   }
   // the parts that are only words
   function label() {
@@ -667,6 +720,10 @@ async function build(root, shell, lang) {
     for (const b of shell.querySelectorAll('.menu [data-do="list"], .open-list')) b.textContent = w.list;
     $(".keys").innerHTML = w.keys;
     $(".run").textContent = w.run;
+    $(".sense span").textContent = w.sight;
+    $(".snap span").textContent = w.card;
+    $(".caption").textContent = sight ? w.sightNote : "";
+    $(".card").setAttribute("aria-label", w.cardTitle);
     $(".hint").textContent = w.slow;
     $(".file").setAttribute("aria-label", w.panel);
     $(".cases").setAttribute("aria-label", w.list);
@@ -686,6 +743,7 @@ async function build(root, shell, lang) {
     $(".file .in").innerHTML = `${card}<div class="row"><button type="button" data-do="close">${w.back}</button>${next}</div>`;
   }
   function open(s) {
+    land();
     current = s;
     route = [];
     after = null;
@@ -721,6 +779,7 @@ async function build(root, shell, lang) {
   // a cut to black, then you are a few steps from the door
   function travel(s, thenOpen = true) {
     clearTimeout(cutting);
+    land();
     if (!$(".cases").hidden) list(false);
     root.classList.add("dark-cut");
     cutting = setTimeout(() => {
@@ -756,7 +815,80 @@ async function build(root, shell, lang) {
     root.dataset.mode = "play";
     look.yaw = 0;
     lead();
+    if (!calm.matches && grade > 0) {
+      flight = 0;
+      root.classList.add("arrive");
+      shoot(0, true);
+    }
     renderer.domElement.focus({ preventScroll: true });
+  }
+
+  /* ---- the machine view ---- */
+  let sight = false;
+  let reach = 0;
+  const marks = $(".marks").getContext("2d");
+  function setSight(on = !sight) {
+    sight = on;
+    reach = calm.matches ? 60 : 0;
+    root.classList.toggle("sight", on);
+    $(".sense").setAttribute("aria-pressed", String(on));
+    $(".caption").textContent = on ? w.sightNote : "";
+    layout();
+    if (on) sfx.clunk();
+    else marks.clearRect(0, 0, 9999, 9999);
+  }
+  function sense(dt) {
+    const on = sight && mode === "play" && flight < 0;
+    if (on) reach = Math.min(60, reach + dt * (9 + reach * 0.6));
+    lens.scan = damp(lens.scan, on ? 1 : 0, 7, calm.matches ? 1 : dt);
+    if (lens.scan < 0.004) lens.scan = 0;
+    lens.mix.uniforms.reach.value = on ? reach : 60;
+    lens.mix.uniforms.sensor.value.set(you.x, you.y + 1.3, you.z);
+    const clean = lens.scan < 0.5;
+    rain.mesh.visible = drops.mesh.visible = clean;
+    world.cones.visible = clean;
+    for (const m of mist) m.visible = clean;
+    if (!clean) coast.steam.mesh.visible = false;
+    if (!sight) return;
+    if (!on) return marks.clearRect(0, 0, 9999, 9999);
+    const person = [0.72, 1.86, 0.6];
+    const box = (k) => (Math.abs(Math.sin(k.rotation.y)) > 0.7 ? [4.2, 1.5, 1.75] : [1.75, 1.5, 4.2]);
+    const at = (o) => [o.position.x, o.position.y, o.position.z];
+    const list = [
+      ...world.things,
+      ...crowd.filter((p) => p.root.visible).map((p) => ({ kind: "person", at: at(p.root), size: p.hooded ? person : [1.1, 2.15, 1.1] })),
+      ...still.filter((k) => k.visible).map((k) => ({ kind: "car", at: at(k), size: box(k) })),
+      ...traffic.filter((k) => k.root.visible).map((k) => ({ kind: k.taxi ? "taxi" : "car", at: at(k.root), size: box(k.root) })),
+      { kind: "cat", at: at(puss.root), size: [0.34, 0.42, 0.44] },
+      { kind: "tram", at: [coast.tram.t.x, 0.1, -163.6], size: [26, 3.4, 2.6] },
+      ...spots.map((s) => ({ kind: "case", at: [s.look.x, KERB, s.look.z], size: s.kind === "phone" ? [1.2, 2.7, 1.2] : s.wide ? [1, 5.4, 3] : [1, 3.1, 3], name: nameOf(s) })),
+    ];
+    drawSight(marks, list, { cam, from: you, reach, W, H, ratio: marksRatio, names: w.kinds, max: W < 700 ? 8 : 14, keep: keepClear });
+  }
+
+  /* ---- a postcard of this very view ---- */
+  function takeCard() {
+    if (mode === "title" || !$(".cases").hidden) return;
+    draw();
+    const src = postcard(renderer.domElement, { title: hour > 0.5 ? w.cardDawn : w.cardNight, line: w.cardLine });
+    keys.clear();
+    sfx.stamp();
+    fillCard(src);
+    showCard(true);
+  }
+  function fillCard(src) {
+    $(".card .in").innerHTML = `<h2 tabindex="-1">${w.cardTitle}</h2><img src="${src}" alt="${esc(w.cardAlt)}" width="1600" height="1130"><div class="row"><a class="hot" download="ballouch-files-casablanca.jpg" href="${src}">${w.cardSave}</a><button type="button" data-do="cardClose">${w.back}</button></div>`;
+  }
+  function showCard(on) {
+    const c = $(".card");
+    if (c.hidden === !on) return;
+    c.hidden = !on;
+    for (const el of shell.children) if (el !== c) el.inert = on;
+    if (on) c.querySelector("h2").focus({ preventScroll: true });
+    else {
+      $(".card .in").innerHTML = "";
+      renderer.domElement.focus({ preventScroll: true });
+    }
   }
   /* ---- the evidence board ---- */
   let thread = null;
@@ -796,6 +928,7 @@ async function build(root, shell, lang) {
       if (li) follow($(".board"), on ? { id: li.dataset.id } : {});
     });
   const walkTo = (s) => {
+    land();
     if (mode === "file") close();
     route = pathTo(you, s.pos);
     after = () => open(s);
@@ -817,10 +950,12 @@ async function build(root, shell, lang) {
       sfx.clunk();
       return trace(thread === tool ? null : tool);
     }
-    ({ start: begin, list: () => list(), open: () => near && open(near), close, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
+    ({ start: begin, sight: () => setSight(), card: takeCard, cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), close, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
   });
   function keydown(e) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (flight >= 0) land();
+    if (!$(".card").hidden) return k === "Escape" ? showCard(false) : undefined;
     if (k === "Escape") {
       if (!$(".cases").hidden) return list(false);
       return close();
@@ -831,6 +966,8 @@ async function build(root, shell, lang) {
       return;
     }
     if (k === "l" && mode === "play") return list(true);
+    if (k === "v" && mode === "play") return setSight();
+    if (k === "p" && mode === "play") return takeCard();
     if (mode !== "play") return;
     if ((k === "e" || k === "Enter") && near && !(k === "Enter" && e.target.closest("button, a"))) {
       e.preventDefault();
@@ -846,6 +983,7 @@ async function build(root, shell, lang) {
   let drag = null;
   renderer.domElement.addEventListener("pointerdown", (e) => {
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (flight >= 0) land();
     renderer.domElement.setPointerCapture(e.pointerId);
   });
   renderer.domElement.addEventListener("pointermove", (e) => {
@@ -907,6 +1045,7 @@ async function build(root, shell, lang) {
     others(dt);
     shoot(dt);
     lightUp(dt);
+    sense(dt);
     hud(dt);
     if (sfx.on && clock > rainAt) {
       rainAt = clock + 0.6;
@@ -921,6 +1060,7 @@ async function build(root, shell, lang) {
     film.uniforms.time.value = clock;
     sky.mesh.position.copy(cam.position);
     cam.updateMatrixWorld();
+    probes.at(eye.z - hour * 40);
     mirror.render(renderer, scene, cam, hidden);
     composer.render();
   }
@@ -928,6 +1068,8 @@ async function build(root, shell, lang) {
     if (!running) return;
     const raw = (now - last) / 1000;
     last = now;
+    // the way in lasts as long on a slow device as on a fast one
+    if (flight >= 0) flight = Math.min(1, flight + (Math.min(raw, 0.5) - Math.min(raw, 0.05)) / 5);
     step(clamp(raw, 0.001, 0.05));
     draw();
     // too slow for a second and a half? take a simpler picture
@@ -937,7 +1079,7 @@ async function build(root, shell, lang) {
       grade--;
       slow = 0;
       frames = 0;
-      target.samples = GRADES[grade].samples;
+      resample();
       layout();
     }
     if (grade === 0 && slow > 4) root.classList.add("slow");
@@ -952,6 +1094,22 @@ async function build(root, shell, lang) {
   layout();
   root.dataset.mode = "title";
   label();
+  {
+    const at = { x: you.x, z: you.z };
+    const unseen = [...hidden, hero.root, puss.root, coast.tram.root].filter(Boolean);
+    for (const [z, h] of [[-12, 0], [-68, 0], [-122, 0], [-206, 1]]) {
+      you.x = 0;
+      you.z = Math.max(z, -168);
+      eye.set(0, 2, you.z);
+      others(0);
+      lightUp(0.001, h);
+      sky.mesh.position.copy(eye);
+      probes.take(you.z, z, unseen);
+    }
+    probes.done();
+    Object.assign(you, at);
+    lightUp(0.001, 0);
+  }
   shoot(0.016, true);
   step(0.016);
   // the first picture is the slow one, so draw it while the loading line is still up
@@ -980,6 +1138,7 @@ async function build(root, shell, lang) {
       label();
       if (mode === "file") fill();
       if (!$(".cases").hidden) fillList();
+      if (!$(".card").hidden) fillCard($(".card img").src);
     },
   };
 }

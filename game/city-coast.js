@@ -107,7 +107,7 @@ function makeMosque(root, hour, flash) {
           float side = .55 + .45 * max(0., n.z) + .25 * max(0., n.x);
           vec3 flood = mix(vec3(1.25,.98,.56), vec3(.34,.50,.44), smoothstep(0., .8, up)) * side + vec3(.30,.42,.30) * smoothstep(.82, .9, up);
           vec3 c = t * mix(flood * .62, vec3(1.0,.58,.40) * (side * .55 + .15), hour);
-          vec3 haze = mix(vec3(.075,.135,.125), vec3(.74,.36,.23), hour);
+          vec3 haze = mix(vec3(.070,.112,.142), vec3(.74,.36,.23), hour);
           c = mix(c, haze, mix(.30, .34, hour) + (1. - smoothstep(0., .16, up)) * .3);
           c *= 1. - flash * .55;
           gl_FragColor = vec4(c, 1.);
