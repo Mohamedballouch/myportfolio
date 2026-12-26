@@ -468,6 +468,66 @@
   }
 }
 
+/* the object from the window, held up to the light */
+.city[data-mode="file"] .view canvas {
+  cursor: grab;
+}
+.city[data-mode="file"] .view canvas:active {
+  cursor: grabbing;
+}
+.city .hold:not([hidden]) {
+  position: absolute;
+  z-index: 2;
+  /* on the black bar under the picture */
+  left: max(20px, 5vw);
+  bottom: 1%;
+  min-height: 8%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: calc(100% - 6vw);
+  animation: city-hold 0.5s 1s backwards;
+}
+@keyframes city-hold {
+  from {
+    opacity: 0;
+  }
+}
+.city .hold button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 12px 6px 18px;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.city .hold kbd {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--cream);
+  font: 600 16px/1 "Archivo", sans-serif;
+}
+.city .hold p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  text-shadow: 0 1px 8px #000, 0 0 3px #000;
+}
+
+@media (pointer: coarse) {
+  .city .hold kbd {
+    display: none;
+  }
+}
+
 /* the case file */
 .city .file {
   right: max(16px, 4.5vw);
@@ -880,7 +940,7 @@
   width: auto;
   top: auto;
   bottom: 12px;
-  max-height: 62%;
+  max-height: 55%;
 }
 .city[data-tall="true"] .file .in {
   padding: 20px 20px 0;
@@ -891,6 +951,27 @@
 }
 .city[data-tall="true"] .file h2 {
   font-size: 36px;
+}
+/* the picture is small here, so the whole of it goes to the object. The file names the same tools */
+.city[data-tall="true"][data-mode="file"] .bars {
+  display: none;
+}
+.city[data-tall="true"] .hold {
+  left: 12px;
+  bottom: calc(55% + 20px);
+  min-height: 0;
+}
+.city:is([data-tall="true"], [data-low="true"]) .hold button {
+  min-height: 44px;
+  padding: 4px 14px;
+  font-size: 15px;
+}
+.city:is([data-tall="true"], [data-low="true"]) .hold p {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .city[data-tall="true"] .front {
   right: 20px;
@@ -939,6 +1020,11 @@
 }
 .city[data-low="true"] .bars {
   display: none;
+}
+.city[data-low="true"]:not([data-tall="true"]) .hold {
+  bottom: 12px;
+  left: 12px;
+  min-height: 0;
 }
 .city[data-low="true"] .file .in {
   padding-top: 14px;

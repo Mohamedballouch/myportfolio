@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Batch, BOX, PLANE, CYL, mat4, rand, textures, lettering, paint, weather } from "./city-kit.js";
 import { makeRooms, ROOM } from "./city-rooms.js";
 import { BUSH, makeLife, starLight } from "./city-life.js";
+import { THINGS, label } from "./city-things.js";
 
 export const FRONT = 9; // distance from the middle of the road to the house fronts
 export const KERB = 0.16;
@@ -405,13 +406,28 @@ export function buildWorld(scene, texts) {
     H.floor(x, 2.1, 5.2, 4.4, "#ffc37a", 0.6);
     H.sign(texts[id], x, 0.38, d + 0.045, 0.23, { name: id, fit: vw + 0.1, font: "400 90px 'League Gothic', Impact, sans-serif", colour: "#ffdf9c", halo: 0.2, power: 1.25, space: 3, pad: 10 });
     const g = H.group(x, y + 0.05, 0.42);
-    const p = PROPS[id](g);
-    if (p) moving.push((t, s) => {
+    const thing = new THREE.Group();
+    const { back, step } = THINGS[id](thing);
+    const [bx, by, bz, bw, bh, lean = 0] = back;
+    const tag = label(bw, bh);
+    tag.mesh.position.set(bx, by, bz - 0.012);
+    tag.mesh.rotation.set(-lean, Math.PI, 0, "YXZ");
+    tag.write(texts[`back:${id}`]);
+    named.push([`back:${id}`, tag.write]);
+    // it turns about its own middle
+    const turn = new THREE.Group();
+    turn.position.y = 1;
+    thing.position.y = -1;
+    thing.add(tag.mesh);
+    turn.add(thing);
+    g.add(turn);
+    moving.push((t, s) => {
       g.visible = !s || Math.abs(s.z - g.position.z) < 60;
-      if (g.visible) p(t);
+      if (g.visible) step(t);
     });
-    const pos = H.world(x - 0.85, 0, 1.75);
-    spots.push({ id, kind: "case", pos, look: H.world(x, 1.75, 0.3), out: H.out.clone(), light: H.world(x, 2.5, 2.1) });
+    const pos = H.world(x - 1.75, 0, 1.85);
+    const item = { g, turn, home: g.position.clone(), out: H.out.clone(), held: 0, yaw: 0, pitch: 0, wantYaw: 0, wantPitch: 0 };
+    spots.push({ id, kind: "case", item, pos, look: H.world(x, 1.75, 0.3), out: H.out.clone(), light: H.world(x, 2.5, 2.1) });
     block(H.world(x - vw / 2 - 0.1, 0, 0).x, H.world(0, 0, d + 0.05).x, H.world(x - vw / 2 - 0.1, 0, 0).z, H.world(x + vw / 2 + 0.1, 0, 0).z);
   }
   const doorSpot = (H, id, x, kind = "job") => spots.push({ id, kind, pos: H.world(x - 0.95, 0, 1.75), look: H.world(x, 1.9, 0.2), out: H.out.clone(), light: H.world(x, 3.2, 1.4) });
@@ -1023,168 +1039,3 @@ export function buildWorld(scene, texts) {
 
   return { root, M, tex, rooms, reletter, lamps: lamps.map((l) => l.head), spots, things, planters, colliders, moving, neons, poolMat, cones: coneMesh, coneMat, beamMat };
 }
-
-/* ---- what stands in each project's window ---- */
-const m = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, emissive: c, emissiveIntensity: 0.12, ...o });
-const mesh = (g, mat, x = 0, y = 0, z = 0) => {
-  const o = new THREE.Mesh(g, mat);
-  o.position.set(x, y, z);
-  o.castShadow = false;
-  return o;
-};
-const lensOf = (R) => {
-  const g = new THREE.Group();
-  g.add(mesh(new THREE.TorusGeometry(R, R * 0.13, 10, 36), m("#c9973a", { metalness: 0.7, roughness: 0.25 })));
-  g.add(mesh(new THREE.CircleGeometry(R * 0.95, 32), new THREE.MeshPhysicalMaterial({ color: "#dff4ee", transparent: true, opacity: 0.32, roughness: 0.05 })));
-  const h = mesh(new THREE.CylinderGeometry(R * 0.12, R * 0.15, R * 1.5, 12), m("#3a1f12"));
-  h.position.set(R * 1.25, -R * 1.25, 0);
-  h.rotation.z = Math.PI / 4;
-  g.add(h);
-  return g;
-};
-export const PROPS = {
-  archive(g) {
-    const reel = (R) => {
-      const s = new THREE.Shape().absarc(0, 0, R, 0, Math.PI * 2);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        s.holes.push(new THREE.Path().absarc(Math.cos(a) * R * 0.58, Math.sin(a) * R * 0.58, R * 0.21, 0, Math.PI * 2));
-      }
-      const k = new THREE.Group();
-      const geo = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, curveSegments: 28 });
-      k.add(mesh(geo, m("#b9b7aa", { metalness: 0.7, roughness: 0.3 }), 0, 0, 0.07), mesh(geo, m("#8c8a7e", { metalness: 0.7, roughness: 0.3 }), 0, 0, -0.1), mesh(new THREE.CylinderGeometry(R * 0.72, R * 0.72, 0.16, 28).rotateX(Math.PI / 2), m("#2a1d18")));
-      return k;
-    };
-    const a = reel(0.72);
-    const b = reel(0.5);
-    a.position.set(-0.62, 1.12, 0);
-    b.position.set(0.78, 1.28, 0);
-    g.add(a, b, mesh(new THREE.BoxGeometry(1.5, 0.5, 0.36), m("#1d6a66"), 0.1, 0.32, 0), mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.42, 20).rotateZ(Math.PI / 2), m("#15191a", { roughness: 0.25 }), -0.82, 0.36, 0));
-    return (t) => {
-      a.rotation.z = t * 1.3;
-      b.rotation.z = -t * 1.9;
-    };
-  },
-  chart(g) {
-    const bars = [0.5, 0.85, 0.68, 1.2, 1.02, 1.6].map((h, i) => {
-      const b = mesh(new THREE.BoxGeometry(0.28, 1, 0.28), m(i === 5 ? "#c93a26" : "#1c7a78"), -1.05 + i * 0.4, h / 2, 0);
-      b.scale.y = h;
-      g.add(b);
-      return [b, h];
-    });
-    const l = lensOf(0.42);
-    g.add(l);
-    return (t) => {
-      bars.forEach(([b, h], i) => {
-        b.scale.y = h * (0.92 + 0.08 * Math.sin(t * 1.6 + i));
-        b.position.y = b.scale.y / 2;
-      });
-      l.position.set(Math.sin(t * 0.7) * 0.7, 1.15 + Math.sin(t * 1.1) * 0.18, 0.28);
-    };
-  },
-  churn(g) {
-    g.add(mesh(new THREE.CylinderGeometry(0.52, 0.72, 0.62, 4, 1).rotateY(Math.PI / 4), m("#1b1a1c", { roughness: 0.22 }), 0, 0.33, 0));
-    const dial = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 28).rotateX(1.15), m("#e6dcc2"), 0, 0.42, 0.42);
-    g.add(dial);
-    const h = new THREE.Group();
-    h.add(mesh(new THREE.CapsuleGeometry(0.09, 1, 6, 12).rotateZ(Math.PI / 2), m("#1b1a1c", { roughness: 0.22 })));
-    for (const s of [-1, 1]) h.add(mesh(new THREE.CylinderGeometry(0.21, 0.24, 0.2, 20), m("#1b1a1c", { roughness: 0.22 }), s * 0.56, -0.1, 0));
-    g.add(h);
-    return (t) => {
-      const r = t % 3 < 1.1 ? 1 : 0;
-      h.position.y = 0.9 + r * (0.1 + Math.abs(Math.sin(t * 30)) * 0.04);
-      h.rotation.z = r * Math.sin(t * 44) * 0.05;
-    };
-  },
-  "social-data"(g) {
-    const bub = new THREE.Shape();
-    bub.moveTo(-0.5, -0.3).lineTo(-0.2, -0.3).lineTo(-0.3, -0.56).lineTo(0.05, -0.3).lineTo(0.5, -0.3).quadraticCurveTo(0.62, -0.3, 0.62, -0.18).lineTo(0.62, 0.24).quadraticCurveTo(0.62, 0.36, 0.5, 0.36).lineTo(-0.5, 0.36).quadraticCurveTo(-0.62, 0.36, -0.62, 0.24).lineTo(-0.62, -0.18).quadraticCurveTo(-0.62, -0.3, -0.5, -0.3);
-    const heart = new THREE.Shape();
-    heart.moveTo(0, -0.42).bezierCurveTo(-0.75, 0.1, -0.42, 0.55, 0, 0.2).bezierCurveTo(0.42, 0.55, 0.75, 0.1, 0, -0.42);
-    const ex = (s, c) => mesh(new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, curveSegments: 16 }), m(c));
-    const a = ex(bub, "#1c7a78");
-    const b = ex(bub, "#f0e4c4");
-    const c = ex(heart, "#c93a26");
-    b.scale.set(-0.8, 0.8, 0.8);
-    g.add(a, b, c);
-    for (let i = 0; i < 3; i++) g.add(mesh(new THREE.BoxGeometry(0.16, 0.05, 0.05), m("#f0e4c4"), -0.86 + i * 0.26, 1.28, 0.22));
-    return (t) => {
-      a.position.set(-0.6, 1.25 + Math.sin(t) * 0.04, 0);
-      b.position.set(0.68, 1.6 + Math.sin(t + 2) * 0.05, 0);
-      c.position.set(0.55, 0.62, 0.1);
-      const s = 0.92 + Math.max(0, Math.sin(t * 5)) * 0.1;
-      c.scale.set(s, s, 1);
-    };
-  },
-  bertopic(g) {
-    const cs = ["#1c7a78", "#c93a26", "#f0e4c4"];
-    for (let i = 0; i < 4; i++) g.add(mesh(new THREE.BoxGeometry(2.5, 0.05, 0.5), m("#5a3018"), 0, 0.02 + i * 0.62, 0));
-    for (let i = 0; i < 5; i++) g.add(mesh(new THREE.BoxGeometry(0.05, 1.9, 0.5), m("#5a3018"), -1.25 + i * 0.625, 0.95, 0));
-    const env = [];
-    for (let r2 = 0; r2 < 3; r2++)
-      for (let c = 0; c < 4; c++)
-        for (let k = 0; k < 3; k++) {
-          const e = mesh(new THREE.BoxGeometry(0.44, 0.3, 0.025), m(cs[[0, 0, 1, 1, 0, 2, 1, 1, 2, 2, 2, 0][r2 * 4 + c]]), -0.94 + c * 0.625 + k * 0.03, 0.23 + r2 * 0.62 + k * 0.03, 0.12 - k * 0.08);
-          e.rotation.z = (k - 1) * 0.09;
-          g.add(e);
-          if (k === 0) env.push(e);
-        }
-    return (t) => env.forEach((e, i) => (e.position.z = 0.12 + Math.max(0, Math.sin(t * 1.4 - i * 0.5)) * 0.1));
-  },
-  electricity(g) {
-    const glass = new THREE.MeshBasicMaterial({ color: "#ffd98a" });
-    const b = mesh(new THREE.SphereGeometry(0.52, 28, 20), glass, 0, 1.36, 0);
-    g.add(b, mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.32, 20), m("#b9b7aa", { metalness: 0.8, roughness: 0.3 }), 0, 0.76, 0), mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.6, 24), m("#2a1d18"), 0, 0.3, 0));
-    const ps = [-0.95, 0.95].map((x) => {
-      const k = new THREE.Group();
-      for (const s of [-1, 1]) {
-        const leg = mesh(new THREE.BoxGeometry(0.05, 1.8, 0.05), m("#8c8a7e"), s * 0.12, 0.9, 0);
-        leg.rotation.z = s * 0.13;
-        k.add(leg);
-      }
-      for (const y of [1.2, 1.5]) k.add(mesh(new THREE.BoxGeometry(0.7, 0.05, 0.05), m("#8c8a7e"), 0, y, 0));
-      k.position.x = x;
-      g.add(k);
-      return k;
-    });
-    void ps;
-    return (t) => glass.color.set("#ffd98a").multiplyScalar(0.95 + 0.3 * Math.sin(t * 1.3) + (Math.sin(t * 31) > 0.96 ? -0.4 : 0));
-  },
-  "insurance-rag"(g) {
-    const pages = [];
-    for (let i = 0; i < 15; i++) {
-      const p = mesh(new THREE.BoxGeometry(0.95, 0.055, 0.4), m(["#f0e4c4", "#e2d2a8", "#d9c58e"][i % 3]), -0.55 + ((i * 7) % 5) * 0.02, 0.05 + i * 0.062, ((i * 3) % 5) * 0.012);
-      p.rotation.y = (((i * 5) % 7) - 3) * 0.035;
-      g.add(p);
-    }
-    const sheet = mesh(new THREE.BoxGeometry(0.85, 1.15, 0.02), m("#fbf3dc", { emissiveIntensity: 0.4 }), 0.68, 0.98, 0.02);
-    g.add(sheet);
-    for (let i = 0; i < 6; i++) g.add(mesh(new THREE.BoxGeometry(i % 3 === 2 ? 0.4 : 0.62, 0.035, 0.01), m("#4a3a2a"), 0.66, 1.42 - i * 0.16, 0.036));
-    const hi = mesh(new THREE.BoxGeometry(0.7, 0.1, 0.012), new THREE.MeshBasicMaterial({ color: "#ffd21f" }), 0.67, 1.1, 0.034);
-    g.add(hi);
-    const l = lensOf(0.36);
-    g.add(l);
-    void pages;
-    return (t) => {
-      l.position.set(0.62 + Math.sin(t * 0.9) * 0.14, 1.16 + Math.sin(t * 0.6) * 0.2, 0.26);
-      hi.scale.x = 0.55 + 0.45 * Math.abs(Math.sin(t * 0.8));
-    };
-  },
-  agents(g) {
-    // four bells on a board, and a hat waiting for the next call
-    g.add(mesh(new THREE.BoxGeometry(2.5, 0.16, 0.14), m("#5a3018"), 0, 2, 0));
-    const bells = [0, 1, 2, 3].map((i) => {
-      const k = new THREE.Group();
-      k.position.set(-0.96 + i * 0.64, 1.92, 0);
-      const pts = [[0.02, 0], [0.09, -0.02], [0.14, -0.16], [0.17, -0.34], [0.24, -0.42]].map(([x, y]) => new THREE.Vector2(x, y));
-      k.add(mesh(new THREE.LatheGeometry(pts, 24), m("#d8a23a", { metalness: 0.85, roughness: 0.22, side: THREE.DoubleSide })), mesh(new THREE.SphereGeometry(0.05, 10, 8), m("#3a2a1a"), 0, -0.43, 0));
-      g.add(k);
-      return k;
-    });
-    const pts = [[0, 0.42], [0.2, 0.44], [0.27, 0.36], [0.3, 0.12], [0.31, 0.06], [0.6, 0.02], [0.62, 0], [0.3, 0]].map(([x, y]) => new THREE.Vector2(x, y));
-    const hat = mesh(new THREE.LatheGeometry(pts, 32), m("#8a5a34", { roughness: 0.8, side: THREE.DoubleSide }), 0, 0.62, 0);
-    hat.scale.set(1, 1, 0.8);
-    g.add(hat, mesh(new THREE.CylinderGeometry(0.305, 0.31, 0.1, 32), m("#b32c20"), 0, 0.74, 0), mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.6, 20), m("#3a1f12"), 0, 0.3, 0));
-    return (t) => bells.forEach((b, i) => (b.rotation.z = (t + i * 0.8) % 3.2 < 0.9 ? Math.sin(t * 26) * 0.3 : 0));
-  },
-};

@@ -123,6 +123,14 @@ test("a route goes round what is in the way and ends where it should", async () 
   }
 });
 
+test("every project has its object in the window, with a label for the back", async () => {
+  const { THINGS } = await import("../game/city-things.js");
+  assert.deepEqual(Object.keys(THINGS).sort(), [...ids].sort());
+  for (const p of projects) assert.ok(p.tech.length > 2, p.id);
+  assert.match(words.en.onBack("Python"), /Python/);
+  assert.match(words.fr.onBack("Python"), /Python/);
+});
+
 test("the machine view names what is in sight, in both languages, and says that no model is running", async () => {
   const THREE = await import("three");
   const { KINDS, drawSight, frameOf } = await import("../game/sight.js");

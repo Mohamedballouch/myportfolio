@@ -11,6 +11,7 @@ A portfolio that opens as a small third-person detective game in 3D. The visitor
 - The case board pins up all eight cases and ties them together by the tools they share. Press a tool to follow its string; a shared tool in an open case leads back to the board.
 - The street is lived in: rooms with people behind the windows, a café, an orange juice cart, a passage of lanterns with a fountain, mopeds, taxis and stray cats.
 - **Machine view** (V) redraws the street as points, by distance from the detective, and puts a box and a name on what is in sight. The names come from the scene itself. No AI model is running, and the screen says so.
+- **Objects** in the windows come out when their case is opened. Drag, use the left and right arrows, or press T to turn them over: the label on the back lists the tools from `content.js`.
 - **Postcard** (P) turns the current view into a picture to save. It is drawn on the visitor’s own device and sent nowhere.
 - The boulevard ends at the coast: the great mosque across the water, a tram that stops for the visitor, gulls that fly off, and lightning far out at sea. The lightning is one soft flash at least fifteen seconds apart, never while a case is open, and off with reduced motion.
 - English/French and light/dark preferences persist locally. The lettering on the windows changes language too.
@@ -48,6 +49,7 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `game/city.js`               | The game: walking, camera, light, screen elements, opening cases                 |
 | `game/city-world.js`         | The boulevard, its houses, signs, windows and props                              |
 | `game/city-coast.js`         | The mosque, the tram, gulls, lightning, steam and the strings of bulbs           |
+| `game/city-things.js`        | The eight objects in the windows, front and back, and how each one moves         |
 | `game/city-life.js`          | The lantern passage, the blue steps, the juice cart, mopeds, café guests         |
 | `game/city-rooms.js`         | The rooms behind the windows, and the lights of the town further off             |
 | `game/city-people.js`        | The walker, the cat and passers-by                                               |
@@ -91,4 +93,4 @@ The publishing workflow is manual and restricted to `main`. Custom-domain DNS se
 
 ## Validation
 
-Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, the names in the machine view, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.
+Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, the names in the machine view, an object in the window for every project, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.

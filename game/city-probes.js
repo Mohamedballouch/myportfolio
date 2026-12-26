@@ -1,4 +1,5 @@
-// What shiny things reflect: the street itself. A few pictures are taken all round, at load, and blended as you walk.
+// What shiny things reflect: the street itself. A few pictures are taken all round, and blended as you walk:
+// the first before the city is shown, the others in the seconds after.
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 
@@ -43,6 +44,7 @@ export function makeProbes(renderer, scene) {
   let shown = -1;
   return {
     // key: where along the walk this picture belongs
+    left: true,
     take(z, key, hide) {
       const was = hide.map((o) => o.visible);
       hide.forEach((o) => (o.visible = false));
@@ -50,21 +52,23 @@ export function makeProbes(renderer, scene) {
       eye.update(renderer, scene);
       hide.forEach((o, i) => (o.visible = was[i]));
       taken.push([key, pm.fromCubemap(cube.texture).texture]);
+      scene.environment = blend.texture;
+      shown = -1;
     },
     done() {
+      this.left = false;
       cube.dispose();
       pm.dispose();
       plain.dispose();
       first.dispose();
-      scene.environment = blend.texture;
     },
     // z runs down the street; the pictures are in that order
     at(z) {
       let i = 0;
       while (i < taken.length - 2 && z < taken[i + 1][0]) i++;
       const [z0, a] = taken[i];
-      const [z1, b] = taken[i + 1];
-      const k = THREE.MathUtils.smoothstep(THREE.MathUtils.clamp((z0 - z) / (z0 - z1), 0, 1), 0, 1);
+      const [z1, b] = taken[i + 1] ?? [z0 - 1, a];
+      const k = !taken[i + 1] ? 0 : THREE.MathUtils.smoothstep(THREE.MathUtils.clamp((z0 - z) / (z0 - z1), 0, 1), 0, 1);
       if (Math.abs(i + k - shown) < 0.004) return;
       shown = i + k;
       const u = quad.material.uniforms;

@@ -52,6 +52,7 @@ const HTML = `
 <div class="place" aria-live="polite"><strong></strong><span></span></div>
 <div class="pin" aria-hidden="true"><i></i><b></b></div>
 <button type="button" class="act" data-do="open"><kbd>E</kbd><span></span></button>
+<div class="hold" hidden><button type="button" data-do="flip"><span></span><kbd>T</kbd></button><p role="status"></p></div>
 <div class="stick" aria-hidden="true"><i></i></div>
 <button type="button" class="run"></button>
 <aside class="file" hidden><div class="in"></div></aside>
@@ -134,7 +135,8 @@ async function build(root, shell, lang) {
 
   const back = new THREE.PointLight("#cfe6da", 3.2, 7, 1.6);
   scene.add(back);
-  const texts = () => ({ ...w.signs, mural: copy[lang].heroTitle, ...Object.fromEntries(ORDER.map((id) => [id, projectTitle(id, lang)])) });
+  const toolsOf = (id) => projects.find((p) => p.id === id).tech;
+  const texts = () => ({ ...w.signs, mural: copy[lang].heroTitle, ...Object.fromEntries(ORDER.flatMap((id) => [[id, projectTitle(id, lang)], [`back:${id}`, { made: w.made, tools: toolsOf(id) }]])) });
   const world = buildWorld(scene, texts());
   const sky = makeSky();
   const sea = makeSea(sky);
@@ -460,8 +462,8 @@ async function build(root, shell, lang) {
       const side = new THREE.Vector3(c.out.z, 0, -c.out.x);
       wantEye.copy(c.look).addScaledVector(c.out, slim ? 6 : 4.9).addScaledVector(side, 1.2 - Math.sin(clock * 0.16) * 0.2);
       wantEye.y = KERB + 1.45;
-      wantAim.copy(c.look).addScaledVector(side, slim ? 0.1 : 1.4);
-      wantAim.y = slim ? 0.35 : 1.86;
+      wantAim.copy(c.look).addScaledVector(side, slim ? 0.1 : cam.aspect > 2.2 ? 2.9 : 1.4); // on a low, wide screen the file takes half
+      wantAim.y = slim ? (c.item ? 0 : 0.35) : 1.86;
       if (c.wide) {
         // the school is a big building, so stand across the road
         wantEye.copy(c.look).addScaledVector(c.out, 12.5).addScaledVector(side, 3 - Math.sin(clock * 0.16) * 0.4);
@@ -524,7 +526,7 @@ async function build(root, shell, lang) {
     // film shots are shallow, the walk is sharp
     const soft = GRADES[grade].focus * (mode === "title" ? 0.4 : mode === "file" && current && !current.wide ? 0.42 : 0);
     lens.blur = damp(lens.blur, soft, snap ? 60 : 3, snap ? 1 : dt);
-    lens.focus = mode === "file" && current ? eye.distanceTo(current.look) - 0.3 : Math.hypot(you.x - eye.x, you.z - eye.z, 1);
+    lens.focus = mode === "file" && current ? eye.distanceTo(current.item?.g.position ?? current.look) - 0.3 : Math.hypot(you.x - eye.x, you.z - eye.z, 1);
     lens.shade = GRADES[grade].shade;
     if (Math.abs(cam.fov - fov) > 0.02) {
       cam.fov = fov;
@@ -619,7 +621,8 @@ async function build(root, shell, lang) {
     const by = spots.map((s) => [s, Math.hypot(s.light.x - you.x, s.light.z - you.z)]).sort((a, b) => a[1] - b[1]);
     fills.forEach((l, i) => {
       l.position.copy(by[i][0].light);
-      l.intensity = 10 * (1 - hour * 0.6) * smooth(17, 8, by[i][1]);
+      // what is held up stands right under this light
+      l.intensity = 10 * (1 - hour * 0.6) * smooth(17, 8, by[i][1]) * (1 - 0.72 * (by[i][0].item?.held ?? 0));
     });
     for (const f of world.moving) f(clock, { z: you.z, ringing: mode !== "title" && (hour > 0.4 || seen.size === 8) });
   }
@@ -733,6 +736,65 @@ async function build(root, shell, lang) {
     lead();
   }
 
+  /* ---- the object in the window: pick it up, turn it over ---- */
+  let read = null; // whether the label on the back is in view
+  function turnBy(yaw, pitch = 0) {
+    const i = current?.item;
+    if (!i) return;
+    i.wantYaw += yaw;
+    i.wantPitch = clamp(i.wantPitch + pitch, -0.6, 0.6);
+    i.touched = true;
+  }
+  const flip = () => {
+    const i = current?.item;
+    if (!i) return;
+    // always end square to the visitor, front or back
+    i.wantYaw = (Math.round(i.wantYaw / Math.PI) + 1) * Math.PI;
+    i.wantPitch = 0;
+    i.touched = true;
+    sfx.clunk();
+  };
+  function handle(dt) {
+    for (const s of spots) {
+      const i = s.item;
+      if (!i) continue;
+      const on = mode === "file" && current === s;
+      if (!on && i.held < 0.001) continue;
+      if (!on) {
+        // back in the window the short way round
+        i.wantYaw = Math.round(i.wantYaw / (Math.PI * 2)) * Math.PI * 2;
+        i.wantPitch = 0;
+        i.touched = false;
+      }
+      const ease = (a, b, k) => damp(a, b, k, calm.matches ? 9 : dt);
+      i.held = ease(i.held, on ? 1 : 0, on ? 2.6 : 5);
+      if (!on && i.held < 0.001) {
+        i.held = i.yaw = i.pitch = i.wantYaw = 0;
+      }
+      i.yaw = ease(i.yaw, i.wantYaw, 7);
+      i.pitch = ease(i.pitch, i.wantPitch, 7);
+      const e = smooth(0, 1, i.held);
+      const slim = cam.aspect < 0.9;
+      i.g.position.copy(i.home).addScaledVector(i.out, e * (slim ? 1.5 : 1.95));
+      i.g.position.x += i.out.z * e * 0.33;
+      i.g.position.z -= i.out.x * e * 0.33;
+      i.g.position.y += e * 0.12;
+      i.g.scale.setScalar(1 - e * 0.26);
+      i.turn.rotation.set(i.pitch, i.yaw + (i.touched || calm.matches ? 0 : Math.sin(clock * 0.6) * 0.16 * e), 0);
+      if (!on) continue;
+      // which way the visitor sees it, whatever side they stand on
+      const back = Math.cos(i.yaw) < -0.45;
+      if (back !== read) {
+        read = back;
+        holdText();
+      }
+    }
+  }
+  function holdText() {
+    $(".hold span").textContent = w.flip;
+    $(".hold p").textContent = !current?.item ? "" : read ? w.onBack(toolsOf(current.id).join(", ")) : w.turn;
+  }
+
   /* ---- opening a case ---- */
   function fill() {
     const project = projects.find((p) => p.id === current.id);
@@ -755,6 +817,9 @@ async function build(root, shell, lang) {
     if (s.kind === "case") seen.add(s.id);
     lead();
     fill();
+    read = false;
+    $(".hold").hidden = !s.item;
+    holdText();
     const f = $(".file");
     f.hidden = false;
     f.scrollTop = 0;
@@ -766,7 +831,7 @@ async function build(root, shell, lang) {
   }
   function close() {
     if (mode !== "file") return;
-    $(".file").hidden = true;
+    $(".file").hidden = $(".hold").hidden = true;
     mode = "play";
     root.dataset.mode = "play";
     const o = current.out;
@@ -784,7 +849,7 @@ async function build(root, shell, lang) {
     root.classList.add("dark-cut");
     cutting = setTimeout(() => {
       coast.tram.leave();
-      $(".file").hidden = true;
+      $(".file").hidden = $(".hold").hidden = true;
       current = null;
       mode = "play";
       root.dataset.mode = "play";
@@ -950,7 +1015,7 @@ async function build(root, shell, lang) {
       sfx.clunk();
       return trace(thread === tool ? null : tool);
     }
-    ({ start: begin, sight: () => setSight(), card: takeCard, cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), close, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
+    ({ start: begin, sight: () => setSight(), card: takeCard, cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
   });
   function keydown(e) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -968,6 +1033,15 @@ async function build(root, shell, lang) {
     if (k === "l" && mode === "play") return list(true);
     if (k === "v" && mode === "play") return setSight();
     if (k === "p" && mode === "play") return takeCard();
+    if (mode === "file") {
+      if (k === "t") return flip();
+      const by = { ArrowLeft: -0.4, ArrowRight: 0.4 }[k];
+      if (by && current.item) {
+        e.preventDefault();
+        turnBy(by);
+      }
+      return;
+    }
     if (mode !== "play") return;
     if ((k === "e" || k === "Enter") && near && !(k === "Enter" && e.target.closest("button, a"))) {
       e.preventDefault();
@@ -987,7 +1061,14 @@ async function build(root, shell, lang) {
     renderer.domElement.setPointerCapture(e.pointerId);
   });
   renderer.domElement.addEventListener("pointermove", (e) => {
-    if (!drag || drag.id !== e.pointerId || mode !== "play") return;
+    if (!drag || drag.id !== e.pointerId) return;
+    if (mode === "file") {
+      turnBy((e.clientX - drag.x) * 0.011, (e.clientY - drag.y) * 0.006);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      return;
+    }
+    if (mode !== "play") return;
     look.yaw -= (e.clientX - drag.x) * 0.0052;
     look.pitch = clamp(look.pitch + (e.clientY - drag.y) * 0.003, -0.22, 0.85);
     look.idle = 0;
@@ -1043,6 +1124,7 @@ async function build(root, shell, lang) {
     clock += dt;
     move(dt);
     others(dt);
+    handle(dt);
     shoot(dt);
     lightUp(dt);
     sense(dt);
@@ -1064,6 +1146,27 @@ async function build(root, shell, lang) {
     mirror.render(renderer, scene, cam, hidden);
     composer.render();
   }
+  // one more picture of the street for shiny things to reflect
+  const views = [[-12, 0], [-68, 0], [-122, 0], [-206, 1]];
+  const unseen = [...hidden, hero.root, puss.root, coast.tram.root].filter(Boolean);
+  function reflect() {
+    const [z, h] = views.shift();
+    const at = { x: you.x, z: you.z, hour };
+    const was = eye.clone();
+    you.x = 0;
+    you.z = Math.max(z, -168);
+    eye.set(0, 2, you.z);
+    others(0);
+    lightUp(0, h);
+    sky.mesh.position.copy(eye);
+    probes.take(you.z, z, unseen);
+    you.x = at.x;
+    you.z = at.z;
+    eye.copy(was);
+    others(0);
+    lightUp(0, at.hour);
+    if (!views.length) probes.done();
+  }
   function frame(now) {
     if (!running) return;
     const raw = (now - last) / 1000;
@@ -1072,8 +1175,13 @@ async function build(root, shell, lang) {
     if (flight >= 0) flight = Math.min(1, flight + (Math.min(raw, 0.5) - Math.min(raw, 0.05)) / 5);
     step(clamp(raw, 0.001, 0.05));
     draw();
-    // too slow for a second and a half? take a simpler picture
     frames++;
+    // not while something is being read or flown through, and not counted as a slow frame
+    if (views.length && frames % 24 === 0 && flight < 0 && mode !== "file") {
+      reflect();
+      last = performance.now();
+    }
+    // too slow for a second and a half? take a simpler picture
     slow = raw > 0.03 ? slow + Math.min(raw, 0.4) : Math.max(0, slow - raw * 2);
     if (slow > 1.6 && grade > 0 && frames > (raw > 0.15 ? 5 : 40)) {
       grade--;
@@ -1094,24 +1202,14 @@ async function build(root, shell, lang) {
   layout();
   root.dataset.mode = "title";
   label();
-  {
-    const at = { x: you.x, z: you.z };
-    const unseen = [...hidden, hero.root, puss.root, coast.tram.root].filter(Boolean);
-    for (const [z, h] of [[-12, 0], [-68, 0], [-122, 0], [-206, 1]]) {
-      you.x = 0;
-      you.z = Math.max(z, -168);
-      eye.set(0, 2, you.z);
-      others(0);
-      lightUp(0.001, h);
-      sky.mesh.position.copy(eye);
-      probes.take(you.z, z, unseen);
-    }
-    probes.done();
-    Object.assign(you, at);
-    lightUp(0.001, 0);
-  }
   shoot(0.016, true);
   step(0.016);
+  // let the graphics card prepare everything while the page stays free to move and scroll
+  renderer.setRenderTarget(composer.renderTarget1);
+  const ready = renderer.compileAsync(scene, cam);
+  renderer.setRenderTarget(null);
+  await Promise.race([ready, new Promise((r) => setTimeout(r, 6000))]);
+  reflect();
   // the first picture is the slow one, so draw it while the loading line is still up
   await new Promise((r) => setTimeout(r, 30));
   draw();
@@ -1137,6 +1235,7 @@ async function build(root, shell, lang) {
       world.reletter(texts());
       label();
       if (mode === "file") fill();
+      holdText();
       if (!$(".cases").hidden) fillList();
       if (!$(".card").hidden) fillCard($(".card img").src);
     },
