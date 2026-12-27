@@ -131,6 +131,22 @@ test("every project has its object in the window, with a label for the back", as
   assert.match(words.fr.onBack("Python"), /Python/);
 });
 
+test("every job, the school and the lab have a room behind their door, and a line about it in both languages", async () => {
+  const { ROOMS } = await import("../game/city-offices.js");
+  const { experience } = await import("../content.js");
+  const doors = [...experience.map((e) => e.company), "inpt", "lab"].sort();
+  assert.deepEqual(Object.keys(ROOMS).sort(), doors);
+  for (const l of ["en", "fr"]) assert.deepEqual(Object.keys(words[l].rooms).sort(), doors);
+});
+
+test("the music keeps to its two keys", async () => {
+  const { NIGHT, DAWN } = await import("../game/music.js");
+  const inKey = (key, notes) => key.scale.every((n) => notes.includes(n % 12));
+  assert.ok(inKey(NIGHT, [2, 3, 6, 7, 9, 10, 0]));
+  assert.ok(inKey(DAWN, [2, 4, 6, 7, 9, 11, 1]));
+  for (const key of [NIGHT, DAWN]) assert.deepEqual([key.roots.length, key.third.length], [8, 8]);
+});
+
 test("the machine view names what is in sight, in both languages, and says that no model is running", async () => {
   const THREE = await import("three");
   const { KINDS, drawSight, frameOf } = await import("../game/sight.js");

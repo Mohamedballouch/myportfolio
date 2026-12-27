@@ -477,6 +477,16 @@ async function build(root, shell, lang) {
       }
       k = 2.6;
       f = slim ? 56 : 50;
+      if (c.door?.open > 0.45) {
+        // the door is open: step up to the sill and look in
+        const sway = Math.sin(clock * 0.16) * 0.1;
+        wantEye.copy(c.sill).addScaledVector(c.out, slim ? 2.3 : 1.45).addScaledVector(side, slim ? 0 : 0.22 - sway);
+        wantEye.y = c.sill.y + 1.62;
+        wantAim.copy(c.sill).addScaledVector(c.out, -4).addScaledVector(side, slim ? 0 : cam.aspect > 2.2 ? 1.9 : 1.45);
+        wantAim.y = c.sill.y + (slim ? -0.5 : 1.42);
+        k = 1.5;
+        f = slim ? 62 : 54;
+      }
     } else {
       look.idle += dt;
       const moving = you.speed > 0.4;
@@ -524,7 +534,7 @@ async function build(root, shell, lang) {
     }
     cam.lookAt(aim);
     // film shots are shallow, the walk is sharp
-    const soft = GRADES[grade].focus * (mode === "title" ? 0.4 : mode === "file" && current && !current.wide ? 0.42 : 0);
+    const soft = GRADES[grade].focus * (mode === "title" ? 0.4 : mode === "file" && current && !current.wide && !current.door ? 0.42 : 0);
     lens.blur = damp(lens.blur, soft, snap ? 60 : 3, snap ? 1 : dt);
     lens.focus = mode === "file" && current ? eye.distanceTo(current.item?.g.position ?? current.look) - 0.3 : Math.hypot(you.x - eye.x, you.z - eye.z, 1);
     lens.shade = GRADES[grade].shade;
@@ -620,9 +630,11 @@ async function build(root, shell, lang) {
     rain.u.lamps.value.forEach((v, i) => order[i] && v.copy(order[i].p));
     const by = spots.map((s) => [s, Math.hypot(s.light.x - you.x, s.light.z - you.z)]).sort((a, b) => a[1] - b[1]);
     fills.forEach((l, i) => {
+      const inside = i ? 0 : (by[i][0].door?.open ?? 0);
       l.position.copy(by[i][0].light);
+      if (inside) l.position.lerp(by[i][0].room, inside);
       // what is held up stands right under this light
-      l.intensity = 10 * (1 - hour * 0.6) * smooth(17, 8, by[i][1]) * (1 - 0.72 * (by[i][0].item?.held ?? 0));
+      l.intensity = 10 * (1 - hour * 0.6) * smooth(17, 8, by[i][1]) * (1 - 0.72 * (by[i][0].item?.held ?? 0)) * (1 + inside);
     });
     for (const f of world.moving) f(clock, { z: you.z, ringing: mode !== "title" && (hour > 0.4 || seen.size === 8) });
   }
@@ -756,6 +768,14 @@ async function build(root, shell, lang) {
   };
   function handle(dt) {
     for (const s of spots) {
+      if (s.door) {
+        // ajar when you come close, wide open while you look in
+        const want = mode === "file" && current === s ? 1 : mode === "play" && near === s ? 0.09 : 0;
+        if (want > 0.5 && s.door.want < 0.5) sfx.door();
+        s.door.want = want;
+        const k = calm.matches ? want : damp(s.door.open, want, want > 0.5 ? 2 : 3.4, dt);
+        if (k > 0.002 || s.door.open) s.door.set(k > 0.002 ? k : 0, calm.matches ? 3 : clock, 1 - hour * 0.8);
+      }
       const i = s.item;
       if (!i) continue;
       const on = mode === "file" && current === s;
@@ -792,7 +812,7 @@ async function build(root, shell, lang) {
   }
   function holdText() {
     $(".hold span").textContent = w.flip;
-    $(".hold p").textContent = !current?.item ? "" : read ? w.onBack(toolsOf(current.id).join(", ")) : w.turn;
+    $(".hold p").textContent = !current?.item ? (w.rooms[current?.id] ?? "") : read ? w.onBack(toolsOf(current.id).join(", ")) : w.turn;
   }
 
   /* ---- opening a case ---- */
@@ -818,7 +838,8 @@ async function build(root, shell, lang) {
     lead();
     fill();
     read = false;
-    $(".hold").hidden = !s.item;
+    $(".hold").hidden = !s.item && !s.door;
+    $(".hold button").hidden = !s.item;
     holdText();
     const f = $(".file");
     f.hidden = false;
@@ -1129,6 +1150,7 @@ async function build(root, shell, lang) {
     lightUp(dt);
     sense(dt);
     hud(dt);
+    if (sfx.on) sfx.music({ hour, open: current?.door?.open ?? 0 });
     if (sfx.on && clock > rainAt) {
       rainAt = clock + 0.6;
       sfx.rain(0.075 * rain.u.amount.value);
@@ -1181,6 +1203,8 @@ async function build(root, shell, lang) {
       reflect();
       last = performance.now();
     }
+    // then the rooms behind the doors, one at a time
+    if (!views.length && frames % 24 === 12 && mode !== "file" && spots.some((s) => s.door?.furnish())) last = performance.now();
     // too slow for a second and a half? take a simpler picture
     slow = raw > 0.03 ? slow + Math.min(raw, 0.4) : Math.max(0, slow - raw * 2);
     if (slow > 1.6 && grade > 0 && frames > (raw > 0.15 ? 5 : 40)) {

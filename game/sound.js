@@ -1,4 +1,6 @@
 // Small synthesised sounds. Nothing plays until the visitor turns sound on.
+import { play } from "./music.js";
+
 let ctx = null;
 let out = null;
 let noise = null;
@@ -84,6 +86,15 @@ export const sfx = {
   stamp() {
     if (this.on) tone(130, 0.34, 0.16, "sine", 48);
     if (this.on) burst(700, 0.8, 0.16, 0.07);
+  },
+  music(state) {
+    if (this.on && ctx) play(ctx, out, state);
+  },
+  // an old door on its hinges
+  door() {
+    if (!this.on) return;
+    burst(1300, 2, 0.16, 0.05);
+    for (let i = 0; i < 7; i++) tone(210 + i * 17 + Math.random() * 30, 0.012, 0.16, "sawtooth", 250 + i * 20, 0.16 + i * 0.1);
   },
   clunk() {
     if (this.on) tone(210, 0.24, 0.1, "square", 70);

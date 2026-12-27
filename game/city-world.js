@@ -4,6 +4,7 @@ import { Batch, BOX, PLANE, CYL, mat4, rand, textures, lettering, paint, weather
 import { makeRooms, ROOM } from "./city-rooms.js";
 import { BUSH, makeLife, starLight } from "./city-life.js";
 import { THINGS, label } from "./city-things.js";
+import { entrance } from "./city-offices.js";
 
 export const FRONT = 9; // distance from the middle of the road to the house fronts
 export const KERB = 0.16;
@@ -246,10 +247,10 @@ export function buildWorld(scene, texts) {
         }
         for (let k = 0; k <= bw / 0.16; k++) H.box("metal", x - bw / 2 + k * 0.16, y, 0.95, 0.022, 0.94, 0.022, iron);
       },
-      door(x, dw = 1.7, dh = 2.7, { lit = true, c = "#5c3018" } = {}) {
+      door(x, dw = 1.7, dh = 2.7, { lit = true, c = "#5c3018", real = false } = {}) {
         const T = o.trim ?? CREAM;
         H.box("smooth", x, 0, 0.1, dw + 0.7, dh + 1.05, 0.22, T);
-        for (const s of [-1, 1]) {
+        for (const s of real ? [] : [-1, 1]) {
           H.box("wood", x + (s * dw) / 4, 0.04, 0.2, dw / 2 - 0.03, dh, 0.09, c);
           for (const [yy, hh] of [[0.3, 0.8], [1.35, 1.1]]) H.box("wood", x + (s * dw) / 4, yy, 0.25, dw / 2 - 0.34, hh, 0.04, "#7a4526");
           H.geo("metal", CYL, x + s * 0.12, 1.15, 0.3, "#d8a94a", { s: [0.035, 0.09, 0.035], rot: [Math.PI / 2, 0, 0] });
@@ -430,7 +431,12 @@ export function buildWorld(scene, texts) {
     spots.push({ id, kind: "case", item, pos, look: H.world(x, 1.75, 0.3), out: H.out.clone(), light: H.world(x, 2.5, 2.1) });
     block(H.world(x - vw / 2 - 0.1, 0, 0).x, H.world(0, 0, d + 0.05).x, H.world(x - vw / 2 - 0.1, 0, 0).z, H.world(x + vw / 2 + 0.1, 0, 0).z);
   }
-  const doorSpot = (H, id, x, kind = "job") => spots.push({ id, kind, pos: H.world(x - 0.95, 0, 1.75), look: H.world(x, 1.9, 0.2), out: H.out.clone(), light: H.world(x, 3.2, 1.4) });
+// a door that opens, with a room behind it
+  const doorSpot = (H, id, x, { kind = "job", w: dw = 1.7, h: dh = 2.7, c = "#5c3018", y = 0.12, z = 0.24, pavement = true } = {}) => {
+    const door = entrance(id, dw, dh, c, { pavement });
+    H.group(x, y, z).add(door.root);
+    spots.push({ id, kind, door, pos: H.world(x - 0.95, 0, 1.75), look: H.world(x, 1.9, 0.2), sill: H.world(x, y, z), out: H.out.clone(), light: H.world(x, 3.2, 1.4), room: H.world(x, y + 2.25, -1.5) });
+  };
 
   /* ---- the houses ---- */
   const GREEN = "#1f5a49";
@@ -474,14 +480,10 @@ export function buildWorld(scene, texts) {
     H.box("smooth", 16, 11.9, 0.3, 13.6, 0.3, 1.8, "#e9e0c6");
     H.sign("INPT", 16, 10.55, 0.96, 1.25, { font: "700 180px 'League Gothic', Impact, sans-serif", space: 16, power: 1.6 });
     H.box("smooth", 17.78, 0.6, 0.2, 2.6, 5, 0.3, "#e9e0c6");
-    for (const s of [-1, 1]) {
-      H.box("wood", 17.78 + s * 0.48, 0.62, 0.32, 0.93, 3.4, 0.12, "#5c3018");
-      for (const [yy, hh] of [[0.95, 0.9], [2.1, 1.6]]) H.box("wood", 17.78 + s * 0.48, yy, 0.39, 0.6, hh, 0.04, "#7a4526");
-    }
     H.pane(ROOM.hall, 17.78, 4.1, 0.37, 1.9, 1.1);
     H.wallPool(17.78, 3, 7, 7, "#ffc06a", 0.4, 0.4);
     H.floor(17.78, 3.2, 5, 4, "#ffc06a", 0.5);
-    doorSpot(H, "inpt", 17.78, "study");
+    doorSpot(H, "inpt", 17.78, { kind: "study", w: 1.92, h: 3.4, c: "#5c3018", y: 0.62, z: 0.4, pavement: false });
     const s = spots.at(-1);
     s.pos.x += 1.6;
     s.wide = true;
@@ -526,8 +528,8 @@ export function buildWorld(scene, texts) {
     H.box("zellige", 13, 4.9, 0.45, 26, 0.75, 0.75, 0xffffff, "world", 1.5);
     H.box("zellige", 13, 0, 0.12, 26, 1.1, 0.2, 0xffffff, "world", 1.5);
     vitrine(H, "agents", 7.8, 2.9);
-    H.door(18.2, 1.9, 2.8);
-    doorSpot(H, "Exakis Nelite", 18.2);
+    H.door(18.2, 1.9, 2.8, { real: true });
+    doorSpot(H, "Exakis Nelite", 18.2, { w: 1.9, h: 2.72, c: "#7a3420" });
     H.box("smooth", 13, 5.75, 0.5, 11, 0.95, 0.3, "#13201d");
     H.sign("EXAKIS NELITE", 13, 6.24, 0.68, 0.66, { space: 6 });
     H.ledge(H.top - 0.1, 0.3, 1);
@@ -566,8 +568,8 @@ export function buildWorld(scene, texts) {
     H.wallPool(10.4, 1.8, 11, 5, "#8fe0d0", 0.2, 0.2);
     H.geo("awning", BOX, 10.4, 3.5, 1, 0xffffff, { s: [8.4, 0.04, 1.9], rot: [0.36, 0, 0], uv: [0, 0, 4, 1] });
     H.sign("3W MEDIA", 10.4, 4.5, 0.3, 0.75, { colour: "#fff0c8" });
-    H.door(3.2, 1.7, 2.7, { c: "#7c1f1a" });
-    doorSpot(H, "3W Media", 3.2);
+    H.door(3.2, 1.7, 2.7, { real: true });
+    doorSpot(H, "3W Media", 3.2, { w: 1.7, h: 2.62, c: "#7c1f1a" });
     blade(H, "MEDIA", 15.2, 8.4, 5, "#ff8a5e");
     H.wallPool(14, 8, 7, 8, "#ff7a4a", 0.2);
     for (const [x, h] of [[4, 3], [6.5, 2]]) {
@@ -585,8 +587,8 @@ export function buildWorld(scene, texts) {
     H.box("smooth", 13, 4.1, 0.24, 26, 1.25, 0.4, "#0e1414");
     H.sign("BLACKSTONE EIT", 13, 4.72, 0.48, 0.78, { space: 8 });
     vitrine(H, "archive", 5.6, 3.2);
-    H.door(16.6, 2.1, 2.8, { c: "#2a2320" });
-    doorSpot(H, "BlackStone Eit", 16.6);
+    H.door(16.6, 2.1, 2.8, { real: true });
+    doorSpot(H, "BlackStone Eit", 16.6, { w: 2.1, h: 2.72, c: "#2f2622" });
     H.wallPool(13, 4.7, 22, 5, "#ffe0a0", 0.3, 0.46);
     H.wallPool(13, 12, 24, 16, "#bfe0d0", 0.12, 0.48);
   } });
@@ -616,8 +618,8 @@ export function buildWorld(scene, texts) {
       H.floor(x, 1.9, ww + 1.4, 3.4, "#dfeee6", 0.2);
     }
     H.box("smooth", 18, 3.4, 1.1, 5.4, 0.3, 2.2, "#eeead6");
-    H.door(18, 2.2, 2.7, { c: "#24403c" });
-    doorSpot(H, "DXC Technology", 18);
+    H.door(18, 2.2, 2.7, { real: true });
+    doorSpot(H, "DXC Technology", 18, { w: 2.2, h: 2.62, c: "#24403c" });
   } });
   house({ side: 1, z: -108, w: 17, floors: 4, tone: "#dfd3bf", trim: "#f5efe2", shutters: "#7a3a2c", seed: 59, lit: 0.36, deco: true, cols: 5, piers: 5, balconies: (f, c) => c === 1 || c === 3, build(H) {
     H.bay(8.5, 1.5, H.gh, H.top);
@@ -637,8 +639,8 @@ export function buildWorld(scene, texts) {
     }
     H.box("smooth", 8, 3.5, 0.2, 7, 0.95, 0.24, "#13201d");
     H.sign(texts.lab, 8, 3.98, 0.36, 0.66, { name: "lab", space: 8, colour: "#e2ffd8" });
-    H.door(8, 1.9, 2.5, { c: "#24403c" });
-    doorSpot(H, "lab", 8, "study");
+    H.door(8, 1.9, 2.5, { real: true });
+    doorSpot(H, "lab", 8, { kind: "study", w: 1.9, h: 2.42, c: "#24504a" });
     H.box("metal", 17.6, 0, 0.6, 3.4, 2.1, 1, "#3d4a47");
     for (let i = 0; i < 6; i++) H.box("glow", 16.4 + i * 0.48, 0.6, 1.12, 0.3, 1.1, 0.04, i < 5 ? "#3fae5a" : "#123a22");
     H.floor(17.6, 2, 4, 3, "#66ff8c", 0.18);
