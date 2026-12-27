@@ -19,7 +19,9 @@ import { drawSight } from "./sight.js";
 import { postcard } from "./postcard.js";
 import { buildWorld, KERB } from "./city-world.js";
 import { makePaths } from "./city-paths.js";
-import { detective, cat, passer } from "./city-people.js";
+import { detective } from "./city-hero.js";
+import { makeTorch, SPREAD } from "./city-torch.js";
+import { cat, passer } from "./city-people.js";
 import { car, carsWet } from "./city-car.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
 import { makeCoast } from "./city-coast.js";
@@ -45,6 +47,7 @@ const HTML = `
 <div class="goal"><button type="button" data-do="lead"><span class="what"></span><small></small></button><p class="count" role="status"></p></div>
 <canvas class="radar" width="176" height="176" aria-hidden="true"></canvas>
 <button type="button" class="open-list" data-do="list"></button>
+<button type="button" class="torch" data-do="torch" aria-pressed="false"><span></span><kbd>F</kbd></button>
 <button type="button" class="sense" data-do="sight" aria-pressed="false"><span></span><kbd>V</kbd></button>
 <button type="button" class="snap" data-do="card"><span></span><kbd>P</kbd></button>
 <canvas class="marks" aria-hidden="true"></canvas>
@@ -248,7 +251,7 @@ async function build(root, shell, lang) {
     cam.aspect = W / H;
     cam.updateProjectionMatrix();
     marksRatio = Math.min(2, window.devicePixelRatio || 1);
-    keepClear = [".goal", ".radar", ".open-list", ".sense", ".snap", ".caption"].map((q) => $(q)).map((e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetWidth + 8, e.offsetHeight + 8]);
+    keepClear = [".goal", ".radar", ".open-list", ".torch", ".sense", ".snap", ".caption"].map((q) => $(q)).map((e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetWidth + 8, e.offsetHeight + 8]);
     Object.assign($(".marks"), { width: W * marksRatio, height: H * marksRatio });
     root.dataset.tall = String(H > W * 1.1);
     root.dataset.low = String(H < 480);
@@ -304,6 +307,63 @@ async function build(root, shell, lang) {
   let held = 0;
   let seenX = 0;
   let seenZ = 0;
+  /* ---- the torch: it follows the look, and shows the chalk that leads to the next case ---- */
+  const torch = makeTorch();
+  scene.add(torch.chalk, torch.beam);
+  let carried = false;
+  let lit = 0;
+  let trail = { to: null, marks: [], when: -9 };
+  const lens3 = new THREE.Vector3();
+  const ray = new THREE.Vector3(0, 0, 1);
+  const held3 = { torch: false, aim: 0, tilt: 0.24 };
+  const floorAt = (x, z) => ((Math.abs(x) < 5.1 && z > -153) || (z < -154.4 && z > -166) ? 0 : KERB);
+  function setTorch(on = !carried) {
+    carried = on;
+    $(".torch").setAttribute("aria-pressed", String(on));
+    sfx.clunk();
+  }
+  function hold(dt) {
+    held3.torch = carried && mode === "play" && flight < 0;
+    lit = damp(lit, held3.torch ? 1 : 0, 9, dt);
+    if (lit < 0.01 && !held3.torch) lit = 0;
+    // as far round as a wrist goes
+    const turn = look.yaw + Math.PI - you.yaw;
+    let aim3 = Math.atan2(Math.sin(turn), Math.cos(turn));
+    let tilt = 0.25 + clamp(look.pitch - 0.1, -0.2, 0.35) * 0.6;
+    // left alone, the beam finds the next mark by itself
+    if (look.idle > 0.5) {
+      let best = 9;
+      for (const [x, z] of trail.marks) {
+        const d = Math.hypot(x - you.x, z - you.z);
+        const b = Math.atan2(x - you.x, z - you.z) - you.yaw;
+        const by = Math.atan2(Math.sin(b), Math.cos(b));
+        if (d < 2 || Math.abs(by) > 1.1 || Math.abs(d - 4) + Math.abs(by) > best) continue;
+        best = Math.abs(d - 4) + Math.abs(by);
+        aim3 = by;
+        tilt = Math.atan2(1.2, d);
+      }
+    }
+    held3.aim = damp(held3.aim, clamp(aim3, -1.1, 1.1), 5, dt);
+    held3.tilt = damp(held3.tilt, clamp(tilt, 0.05, 0.6) + (calm.matches ? 0 : Math.sin(clock * 1.3) * 0.008), 5, dt);
+    return held3;
+  }
+  function shine() {
+    const a = you.yaw + held3.aim;
+    const c = Math.cos(held3.tilt);
+    ray.set(Math.sin(a) * c, -Math.sin(held3.tilt), Math.cos(a) * c);
+    lens3.copy(hero.torch.position).applyAxisAngle(THREE.Object3D.DEFAULT_UP, you.yaw).add(hero.root.position).addScaledVector(ray, 0.11);
+    const power = Math.max(0, lit * 2 - 1);
+    torch.shine(lens3, ray, power);
+    rain.u.torch.value.set(lens3.x, lens3.y, lens3.z, power);
+    rain.u.aim.value.copy(ray);
+    if (!power || clock - trail.when < 0.7) return;
+    // new chalk for a new case, or when the old line is out of reach
+    const far = trail.marks.every(([x, z]) => Math.hypot(x - you.x, z - you.z) > 6);
+    if (trail.to === goal && !far) return;
+    const way = [[you.x, you.z], ...pathTo(you, goal.pos)];
+    trail = { to: goal, when: clock, marks: torch.mark(way, floorAt, goal.kind === "phone" ? "phone" : String(ORDER.indexOf(goal.id) + 1)) };
+  }
+
   function move(dt) {
     let ix = 0;
     let iz = 0;
@@ -376,7 +436,8 @@ async function build(root, shell, lang) {
     you.y = damp(you.y, onRoad ? 0 : KERB, 14, dt);
     hero.root.position.set(you.x, you.y, you.z);
     hero.root.rotation.y = you.yaw;
-    hero.update(dt, clock, you.speed, you.turn, { pockets: mode === "title", look: mode === "file" ? -0.08 : 0 });
+    hero.update(dt, clock, you.speed, you.turn, { pockets: mode === "title", look: mode === "file" ? -0.08 : 0, rain: rain.u.amount.value, wind: calm.matches ? 0 : 0.6 + hour * 0.8, ...hold(dt) });
+    shine();
     if (hero.st.foot) {
       sfx.step();
       const q = (footfall = (footfall + 1) % 6) % 2 ? 0.1 : -0.1;
@@ -497,15 +558,16 @@ async function build(root, shell, lang) {
         look.pitch = damp(look.pitch, 0.15, 1, dt);
       }
       const run = smooth(3, 6, you.speed);
-      const dist = (slim ? 5.2 : 4.7) + run * 0.7;
+      const dist = (slim ? 5.2 : 4.7) + run * 0.7 - lit * 0.8;
+      const aside = 0.5 + lit * (slim ? 0.05 : 0.4); // over the shoulder with the torch, to see what it shows
       const cp = Math.cos(look.pitch);
-      const hx = you.x + Math.cos(look.yaw) * 0.5;
-      const hz = you.z - Math.sin(look.yaw) * 0.5;
+      const hx = you.x + Math.cos(look.yaw) * aside;
+      const hz = you.z - Math.sin(look.yaw) * aside;
       wantAim.set(hx - Math.sin(look.yaw) * 1.4, you.y + 1.62 - look.pitch * 0.5, hz - Math.cos(look.yaw) * 1.4);
       const ex = hx + Math.sin(look.yaw) * cp * dist;
       const ez = hz + Math.cos(look.yaw) * cp * dist;
       const s = seesThrough(you.x, you.z, ex, ez);
-      wantEye.set(you.x + (ex - you.x) * Math.max(0.28, s), you.y + 1.62 + Math.sin(look.pitch) * dist + 0.1, you.z + (ez - you.z) * Math.max(0.28, s));
+      wantEye.set(you.x + (ex - you.x) * Math.max(0.28, s), you.y + 1.62 + Math.sin(look.pitch) * dist + 0.1 + lit * 0.3, you.z + (ez - you.z) * Math.max(0.28, s));
       wantEye.y = Math.max(0.35, wantEye.y);
       f = 54 + run * 7;
       k = 9;
@@ -621,9 +683,21 @@ async function build(root, shell, lang) {
     order.sort((a, b) => a.d - b.d);
     beams.forEach((l, i) => {
       const o = order[i];
+      const hand = i === 2 && set === undefined ? lit : 0; // the third lamp away lends its light to the torch
+      l.angle = hand > 0.5 ? SPREAD : 1.08;
+      l.penumbra = hand > 0.5 ? 0.6 : 0.75;
+      l.color.set(hand > 0.5 ? "#fff0d2" : "#ffd592");
+      if (hand > 0.5) {
+        l.position.copy(lens3);
+        l.target.position.copy(lens3).addScaledVector(ray, 6);
+        l.decay = 1.2;
+        l.intensity = 280 * (hand * 2 - 1);
+        return;
+      }
+      l.decay = 1.7;
       l.position.copy(o.p);
       l.target.position.set(o.p.x, 0, o.p.z);
-      l.intensity = 150 * dim * smooth(26, 13, o.d) * (i === 0 ? smooth(1.0, 1.25, order[1].d / Math.max(0.01, o.d)) * 0.35 + 0.65 : 1);
+      l.intensity = 150 * dim * smooth(26, 13, o.d) * (i === 0 ? smooth(1.0, 1.25, order[1].d / Math.max(0.01, o.d)) * 0.35 + 0.65 : 1) * (1 - hand * 2);
     });
     back.position.set(you.x + (eye.x - you.x) * 0.55, you.y + 2.7, you.z + (eye.z - you.z) * 0.55);
     back.intensity = mode === "title" ? 2.2 : 3.4 * (1 - hour * 0.5);
@@ -735,6 +809,7 @@ async function build(root, shell, lang) {
     for (const b of shell.querySelectorAll('.menu [data-do="list"], .open-list')) b.textContent = w.list;
     $(".keys").innerHTML = w.keys;
     $(".run").textContent = w.run;
+    $(".torch span").textContent = w.torch;
     $(".sense span").textContent = w.sight;
     $(".snap span").textContent = w.card;
     $(".caption").textContent = sight ? w.sightNote : "";
@@ -933,6 +1008,7 @@ async function build(root, shell, lang) {
     const clean = lens.scan < 0.5;
     rain.mesh.visible = drops.mesh.visible = clean;
     world.cones.visible = clean;
+    if (!clean) torch.beam.visible = false;
     for (const m of mist) m.visible = clean;
     if (!clean) coast.steam.mesh.visible = false;
     if (!sight) return;
@@ -1036,7 +1112,7 @@ async function build(root, shell, lang) {
       sfx.clunk();
       return trace(thread === tool ? null : tool);
     }
-    ({ start: begin, sight: () => setSight(), card: takeCard, cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
+    ({ start: begin, sight: () => setSight(), torch: () => setTorch(), card: takeCard, cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
   });
   function keydown(e) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -1052,6 +1128,7 @@ async function build(root, shell, lang) {
       return;
     }
     if (k === "l" && mode === "play") return list(true);
+    if (k === "f" && mode === "play") return setTorch();
     if (k === "v" && mode === "play") return setSight();
     if (k === "p" && mode === "play") return takeCard();
     if (mode === "file") {
@@ -1140,7 +1217,7 @@ async function build(root, shell, lang) {
   let frames = 0;
   let ringAt = 0;
   let rainAt = 0;
-  const hidden = [rain.mesh, drops.mesh, ...wetParts, sea.mesh, ...mist, coast.steam.mesh];
+  const hidden = [torch.chalk, torch.beam, rain.mesh, drops.mesh, ...wetParts, sea.mesh, ...mist, coast.steam.mesh];
   function step(dt) {
     clock += dt;
     move(dt);

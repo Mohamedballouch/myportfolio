@@ -182,3 +182,50 @@ test("three.js is the only runtime dependency, pinned", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   assert.deepEqual(pkg.dependencies, { three: "0.170.0" });
 });
+
+test("a sculpted skin is closed and lies on its shape", async () => {
+  const { ball, melt, skin } = await import("../game/city-sculpt.js");
+  const f = (x, y, z) => melt(ball(x, y, z, -0.3, 0, 0, 0.4), ball(x, y, z, 0.3, 0.1, 0, 0.3), 0.1);
+  const g = skin(f, [-1, -1, -1], [1, 1, 1], 0.06, () => [1, 1, 1]);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) assert.ok(Math.abs(f(p.getX(i), p.getY(i), p.getZ(i))) < 0.02);
+  const edges = new Map();
+  for (let i = 0; i < g.index.count; i += 3)
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+      const k = `${g.index.array[i + a]}>${g.index.array[i + b]}`;
+      edges.set(k, (edges.get(k) ?? 0) + 1);
+    }
+  for (const k of edges.keys()) assert.ok(edges.has(k.split(">").reverse().join(">")), k);
+});
+
+test("the detective keeps a foot on the ground, limbs in one piece, and a coat that settles", async () => {
+  globalThis.document ??= { createElement: () => ({ getContext: () => null }) };
+  const { detective } = await import("../game/city-hero.js");
+  const h = detective();
+  const bone = (n) => h.root.children.find((b) => b.name === n);
+  let t = 0;
+  const walk = (speed, frames, mood = {}) => {
+    for (let i = 0; i < frames; i++) {
+      t += 1 / 60;
+      h.root.position.z += speed / 60;
+      h.update(1 / 60, t, speed, 0, { wind: 0.6, rain: 1, ...mood });
+      for (const s of ["R", "L"]) {
+        const knee = bone(`shin${s}`).position;
+        assert.ok(Math.abs(bone(`thigh${s}`).position.distanceTo(knee) - 0.43) < 0.01);
+        assert.ok(Math.abs(knee.distanceTo(bone(`foot${s}`).position) - 0.42) < 0.03);
+        assert.ok(bone(`foot${s}`).position.y > 0.05);
+      }
+      if (speed < 3) assert.ok(Math.min(bone("footR").position.y, bone("footL").position.y) < 0.16);
+      for (const v of h.skirt.out) assert.ok(Number.isFinite(v) && Math.abs(v) < 1.3);
+    }
+  };
+  walk(0, 60, { pockets: true });
+  walk(2.1, 120);
+  walk(5.6, 120, { torch: true });
+  assert.ok(h.torch.visible);
+  walk(0, 200, { wind: 0 });
+  assert.ok(!h.torch.visible);
+  const before = Float32Array.from(h.skirt.out);
+  walk(0, 1, { wind: 0 });
+  assert.ok(h.skirt.out.every((v, i) => Math.abs(v - before[i]) < 0.004));
+});

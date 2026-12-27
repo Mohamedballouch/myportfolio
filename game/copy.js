@@ -8,7 +8,7 @@ export const words = {
     uses: (n) => `${n} cases`,
     follows: (tool, names) => `${tool} turns up in ${names.length} cases: ${names.join(", ")}.`,
     shared: "The underlined tools turn up in other cases too.",
-    keys: "<b>W A S D</b> or arrows to walk, <b>Shift</b> to run, drag to look, <b>E</b> to open a case",
+    keys: "<b>W A S D</b> or arrows to walk, <b>Shift</b> to run, drag to look, <b>E</b> to open a case, <b>F</b> for the torch",
     run: "Run",
     canvas:
       "A 3D street in Casablanca at night. Arrow keys walk, E opens what you stand next to, L opens the case board.",
@@ -23,6 +23,7 @@ export const words = {
       ["The sea front", "The rain has stopped. The phone is ringing."],
     ],
     passage: ["The lantern passage", "Nothing to solve in here. Take your time."],
+    torch: "Torch",
     sight: "Machine view",
     sightNote: "Every point is a distance from the detective. The names come from the scene itself: no AI model is running.",
     kinds: { person: "person", cat: "cat", car: "car", taxi: "taxi", tram: "tram", moped: "moped", palm: "palm", lamp: "street lamp", cart: "orange juice", fountain: "fountain", case: "case" },
@@ -70,7 +71,7 @@ export const words = {
     uses: (n) => `${n} dossiers`,
     follows: (tool, names) => `${tool} revient dans ${names.length} dossiers : ${names.join(", ")}.`,
     shared: "Les outils soulignés reviennent dans d’autres dossiers.",
-    keys: "<b>Z Q S D</b> ou les flèches pour marcher, <b>Maj</b> pour courir, glissez pour regarder, <b>E</b> pour ouvrir un dossier",
+    keys: "<b>Z Q S D</b> ou les flèches pour marcher, <b>Maj</b> pour courir, glissez pour regarder, <b>E</b> pour ouvrir un dossier, <b>F</b> pour la lampe",
     run: "Courir",
     canvas:
       "Une rue de Casablanca en 3D, la nuit. Les flèches font marcher, E ouvre ce qui est à côté de vous, L ouvre le tableau des dossiers.",
@@ -85,6 +86,7 @@ export const words = {
       ["Le front de mer", "La pluie a cessé. Le téléphone sonne."],
     ],
     passage: ["Le passage aux lanternes", "Rien à résoudre ici. Prenez votre temps."],
+    torch: "Lampe",
     sight: "Vue machine",
     sightNote: "Chaque point est une distance depuis le détective. Les noms viennent de la scène elle-même : aucun modèle d’IA ne tourne.",
     kinds: { person: "personne", cat: "chat", car: "voiture", taxi: "taxi", tram: "tramway", moped: "mobylette", palm: "palmier", lamp: "lampadaire", cart: "jus d’orange", fountain: "fontaine", case: "dossier" },

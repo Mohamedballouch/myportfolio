@@ -1,14 +1,13 @@
-// Everyone on the street: the detective, his cat, people going home, and whoever is still at the café.
+// Everyone else on the street: the cat, people going home, and whoever is still at the café.
 import * as THREE from "three";
 import { Batch, BOX, CYL, mat4, rand } from "./city-kit.js";
 
-// the detective is seen from close by; everybody else can do with fewer faces
 const SPH = new THREE.SphereGeometry(1, 24, 18);
 const BALL = new THREE.SphereGeometry(1, 14, 10);
 const DOT = new THREE.SphereGeometry(1, 8, 6);
 const cap = (r, l, n = 14) => new THREE.CapsuleGeometry(r, l, n > 9 ? 6 : 3, n);
 // wool and gabardine: a fine twill, soft creases, a lighter edge where the light comes from behind
-const cloth = () => {
+export const cloth = () => {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, envMapIntensity: 0.8, shadowSide: THREE.BackSide });
   m.onBeforeCompile = (s) => {
     s.vertexShader = `varying vec3 vObj;\n${s.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\n vObj = position;");
@@ -27,36 +26,6 @@ const cloth = () => {
   return m;
 };
 const lathe = (pts, n = 28, from = 0, turn = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n, from, turn);
-// Cloth that lies on the chest. rows: [height, from x, to x]; lift: how far it stands off the coat.
-const CHEST = [[0.0, 0.165], [0.08, 0.162], [0.18, 0.17], [0.32, 0.19], [0.42, 0.198], [0.5, 0.175], [0.555, 0.11], [0.57, 0.06]];
-const chest = (x, y) => {
-  const i = Math.max(1, CHEST.findIndex(([h]) => h >= y));
-  const [h0, r0] = CHEST[i - 1];
-  const [h1, r1] = CHEST[i];
-  const r = r0 + ((r1 - r0) * (y - h0)) / (h1 - h0);
-  return 0.74 * Math.sqrt(Math.max(0, r * r - (x / 1.06) ** 2));
-};
-function laid(rows, lift) {
-  const across = 5;
-  const p = [];
-  const at = [];
-  for (const [y, a, b] of rows)
-    for (let i = 0; i <= across; i++) {
-      const x = a + ((b - a) * i) / across;
-      p.push(x, y + 0.02, chest(x, y) + lift);
-    }
-  for (let j = 0; j < rows.length - 1; j++)
-    for (let i = 0; i < across; i++) {
-      const k = j * (across + 1) + i;
-      at.push(k, k + 1, k + across + 1, k + 1, k + across + 2, k + across + 1);
-    }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
-  g.setIndex(at);
-  g.computeVertexNormals();
-  return g;
-}
-
 // Merge a set of parts into one mesh per joint.
 function part(mat, list) {
   const b = new Batch(1e9);
@@ -64,210 +33,6 @@ function part(mat, list) {
   const o = new THREE.Group();
   b.build({ m: mat }, o);
   return o;
-}
-
-export function detective() {
-  const mat = cloth();
-  const COAT = "#86643f";
-  const COAT2 = "#6c4e30";
-  const SKIN = "#b97a50";
-  const HAIR = "#17100d";
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const hips = new THREE.Group();
-  hips.position.y = 0.95;
-  body.add(hips);
-
-  // torso: a lathe squashed to a chest, with lapels, collar, shirt, tie, belt
-  const trunk = lathe([[0.0, 0], [0.165, 0], [0.162, 0.08], [0.17, 0.18], [0.19, 0.32], [0.198, 0.42], [0.175, 0.5], [0.11, 0.555], [0.06, 0.57]]);
-  const torso = part(mat, [
-    [trunk, COAT, 0, 0.02, 0, 1.06, 1, 0.74],
-    [SPH, COAT, -0.168, 0.395, -0.002, 0.096, 0.122, 0.077, 0, 0, 0.12],
-    [SPH, COAT, 0.168, 0.395, -0.002, 0.096, 0.122, 0.077, 0, 0, -0.12],
-    [BOX, COAT2, -0.156, 0.516, -0.002, 0.11, 0.012, 0.045, 0, 0, 0.42],
-    [BOX, COAT2, 0.156, 0.516, -0.002, 0.11, 0.012, 0.045, 0, 0, -0.42],
-    [lathe([[0.176, 0], [0.182, 0.01], [0.182, 0.055], [0.176, 0.065]]), "#5b3419", 0, 0.05, 0, 1.06, 1, 0.76],
-    [BOX, "#caa04a", 0.0, 0.082, 0.139, 0.06, 0.055, 0.012],
-    // the storm cape across the shoulders, straps, a pocket flap on each side
-    [lathe([[0.19, 0.03], [0.199, 0.04], [0.203, 0.13], [0.19, 0.2], [0.15, 0.258], [0.1, 0.29]], 30, 0.95, Math.PI * 2 - 1.9), COAT, 0, 0.262, -0.006, 1.03, 0.96, 0.78],
-    ...[-1, 1].flatMap((s) => [[SPH, "#caa04a", s * 0.116, 0.537, -0.004, 0.009, 0.007, 0.009], [BOX, COAT2, s * 0.16, 0.02, 0.095, 0.1, 0.05, 0.02, 0, s * 0.6, s * -0.2], [BOX, "#5b3419", s * 0.13, 0.082, 0.098, 0.016, 0.075, 0.014, 0, s * 0.7]]),
-    // shirt, tie and notched lapels, folded back from the top button
-    [laid([[0.22, -0.004, 0.004], [0.32, -0.026, 0.026], [0.42, -0.046, 0.046], [0.5, -0.056, 0.056], [0.54, -0.056, 0.056]], 0.003), "#efe6d0"],
-    [laid([[0.235, -0.002, 0.002], [0.27, -0.019, 0.019], [0.4, -0.014, 0.014], [0.5, -0.01, 0.01]], 0.007), "#26262e"],
-    [laid([[0.492, -0.015, 0.015], [0.505, -0.02, 0.02], [0.53, -0.016, 0.016]], 0.014), "#26262e"],
-    ...[-1, 1].map((s) => [laid([[0.2, 0.0, 0.01], [0.24, 0.007, 0.052], [0.3, 0.02, 0.084], [0.385, 0.038, 0.118], [0.402, 0.041, 0.09], [0.42, 0.045, 0.116], [0.47, 0.052, 0.1], [0.54, 0.056, 0.076]].map(([y, a, b]) => (s > 0 ? [y, a, b] : [y, -b, -a])), 0.0115), COAT2]),
-    [lathe([[0.07, 0], [0.105, 0.03], [0.118, 0.1], [0.108, 0.11], [0.09, 0.05]], 20), COAT2, 0, 0.5, -0.012, 1.05, 1, 0.95],
-    [CYL, SKIN, 0, 0.585, 0.005, 0.055, 0.1, 0.055],
-    ...[0.18, 0.28].flatMap((y) => [-0.075, 0.075].map((x) => [SPH, "#2a170c", x, y, 0.137, 0.012, 0.012, 0.006])),
-  ]);
-  hips.add(torso);
-
-  const head = new THREE.Group();
-  head.position.set(0, 0.66, 0.012);
-  hips.add(head);
-  const skinMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-  head.add(part(skinMat, [
-    [SPH, SKIN, 0, 0.035, 0, 0.092, 0.122, 0.106],
-    [SPH, SKIN, 0, -0.03, 0.026, 0.066, 0.068, 0.072],
-    [new THREE.ConeGeometry(0.018, 0.056, 8), SKIN, 0, 0.018, 0.112, 1, 1, 1, -0.32],
-    [SPH, SKIN, 0, -0.004, 0.114, 0.017, 0.012, 0.014],
-    [SPH, SKIN, -0.092, 0.018, 0.0, 0.014, 0.028, 0.02],
-    [SPH, SKIN, 0.092, 0.018, 0.0, 0.014, 0.028, 0.02],
-    ...[-1, 1].flatMap((s) => [
-      [SPH, "#cbb9a4", s * 0.034, 0.036, 0.0905, 0.0135, 0.0062, 0.009],
-      [SPH, "#170d08", s * 0.034, 0.0362, 0.097, 0.0066, 0.0066, 0.004],
-      [SPH, SKIN, s * 0.034, 0.0465, 0.0905, 0.0175, 0.008, 0.012],
-      [BOX, HAIR, s * 0.036, 0.061, 0.098, 0.04, 0.009, 0.012, 0, s * 0.3, s * -0.08],
-    ]),
-    [BOX, "#8a4a38", 0, -0.045, 0.1, 0.036, 0.008, 0.01],
-  ]));
-  head.add(part(mat, [
-    // short beard and moustache, a shell over the jaw
-    [new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48), HAIR, 0, -0.018, 0.02, 0.078, 0.088, 0.09],
-    [new THREE.SphereGeometry(1, 20, 12, Math.PI * 0.94, Math.PI * 1.12, Math.PI * 0.36, Math.PI * 0.3), HAIR, 0, 0.0, -0.002, 0.099, 0.134, 0.115],
-    [BOX, HAIR, 0, -0.03, 0.1, 0.06, 0.013, 0.016],
-    [SPH, HAIR, 0, 0.06, -0.018, 0.096, 0.105, 0.104],
-    // the hat
-    [lathe([[0, 0.135], [0.03, 0.128], [0.07, 0.14], [0.098, 0.125], [0.108, 0.06], [0.112, 0.012], [0.112, 0]]), "#7a4a29", 0, 0.095, -0.004, 1, 1, 1.12],
-    [lathe([[0.1135, 0], [0.1165, 0.004], [0.115, 0.034], [0.1115, 0.036]]), "#a52a1f", 0, 0.1, -0.004, 1, 1, 1.12],
-    [lathe([[0.1, 0.004], [0.112, 0.0], [0.15, -0.012], [0.185, -0.004], [0.196, 0.008], [0.19, 0.0], [0.15, -0.02], [0.1, -0.008]], 40), "#6f4224", 0, 0.1, 0.004, 1, 1, 1.12, 0.07],
-  ]));
-
-  const arm = (s) => {
-    const up = new THREE.Group();
-    up.position.set(s * 0.196, 0.436, -0.002);
-    up.add(part(mat, [[lathe([[0, -0.335], [0.03, -0.33], [0.052, -0.3], [0.058, -0.2], [0.066, -0.08], [0.069, -0.02], [0.062, 0.03], [0.04, 0.054], [0, 0.062]], 20), COAT, 0, 0, 0]]));
-    const low = new THREE.Group();
-    low.position.y = -0.285;
-    low.add(part(mat, [
-      [lathe([[0, -0.225], [0.05, -0.225], [0.053, -0.2], [0.05, -0.13], [0.055, -0.04], [0.055, -0.01], [0.042, 0.022], [0, 0.036]], 18), COAT, 0, 0, 0],
-      [lathe([[0.05, -0.226], [0.058, -0.224], [0.058, -0.165], [0.051, -0.162]], 18), COAT2, 0, 0, 0],
-      [CYL, "#efe6d0", 0, -0.232, 0, 0.042, 0.02, 0.042],
-      [SPH, SKIN, 0, -0.275, 0.004, 0.033, 0.05, 0.027],
-      [SPH, SKIN, s * -0.012, -0.262, 0.028, 0.012, 0.03, 0.013],
-    ]));
-    up.add(low);
-    hips.add(up);
-    return { up, low };
-  };
-  const arms = [arm(1), arm(-1)];
-  const leg = (s) => {
-    const up = new THREE.Group();
-    up.position.set(s * 0.088, 0.0, 0);
-    up.add(part(mat, [[cap(0.075, 0.32), "#22262c", 0, -0.22, 0]]));
-    const low = new THREE.Group();
-    low.position.y = -0.44;
-    low.add(part(mat, [
-      [lathe([[0, -0.462], [0.062, -0.462], [0.06, -0.36], [0.058, -0.1], [0.066, 0.02], [0.05, 0.06], [0, 0.075]], 16), "#22262c", 0, 0, 0],
-      [cap(0.045, 0.16), "#120c09", 0, -0.462, 0.045, 1, 1, 0.8, Math.PI / 2],
-      [BOX, "#0b0706", 0, -0.492, 0.04, 0.085, 0.022, 0.25],
-    ]));
-    up.add(low);
-    hips.add(up);
-    return { up, low };
-  };
-  const legs = [leg(1), leg(-1)];
-
-  // the skirt of the coat is a real sheet: its hem follows the knees and trails behind
-  const N = 30;
-  const R = 7;
-  const skirtGeo = new THREE.BufferGeometry();
-  const pos = new Float32Array((N + 1) * (R + 1) * 3);
-  const colr = new Float32Array(pos.length);
-  const c = new THREE.Color();
-  const idx = [];
-  for (let j = 0; j <= R; j++)
-    for (let i = 0; i <= N; i++) {
-      const k = (j * (N + 1) + i) * 3;
-      c.set(COAT).multiplyScalar(0.92 + (i % 5 === 0 ? -0.16 : 0) - (j === R ? 0.12 : 0));
-      colr.set([c.r, c.g, c.b], k);
-      if (j < R && i < N) {
-        const a = j * (N + 1) + i;
-        idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2);
-      }
-    }
-  skirtGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  skirtGeo.setAttribute("color", new THREE.BufferAttribute(colr, 3));
-  skirtGeo.setIndex(idx);
-  const skirtMat = cloth();
-  skirtMat.side = THREE.DoubleSide;
-  const skirt = new THREE.Mesh(skirtGeo, skirtMat);
-  skirt.castShadow = skirt.receiveShadow = true;
-  skirt.frustumCulled = false;
-  hips.add(skirt);
-  let sway = 0;
-  let swing = 0;
-  function drape(L, Rr, speed, t, dt) {
-    sway += (speed * 0.05 - sway) * Math.min(1, dt * 5);
-    swing += ((Rr - L) * 0.05 - swing) * Math.min(1, dt * 9);
-    for (let j = 0; j <= R; j++) {
-      const f = j / R;
-      for (let i = 0; i <= N; i++) {
-        // the opening is at the front, so start and end there
-        const a = (i / N) * Math.PI * 2;
-        const s = Math.sin(a);
-        const z = Math.cos(a);
-        const side = s > 0 ? L : Rr; // knee angle on this side
-        const front = Math.max(0, z);
-        const back = Math.max(0, -z);
-        const push = Math.abs(s) * 0.4 + 0.6;
-        let r = 0.18 + f * 0.085 + Math.sin(a * 5 + 1) * 0.012 * f;
-        let x = s * r * 1.05;
-        let zz = z * (0.128 + f * 0.09);
-        zz += f * f * (front * Math.max(0, side) * 0.34 + back * Math.min(0, side) * 0.3) * push;
-        zz -= f * f * (sway * (0.45 + back) + Math.sin(t * 7 + a * 2) * 0.012 * speed * 0.3);
-        x += f * f * swing * 0.35;
-        const y = 0.06 - f * 0.5 + f * f * (back * sway * 0.35 + front * Math.max(0, side) * 0.05);
-        pos.set([x, y, zz], (j * (N + 1) + i) * 3);
-      }
-    }
-    skirtGeo.attributes.position.needsUpdate = true;
-    skirtGeo.computeVertexNormals();
-  }
-
-  let phase = 0;
-  let lean = 0;
-  const st = { steps: 0, foot: false };
-  function update(dt, t, speed, turn = 0, mood = {}) {
-    const run = Math.min(1, Math.max(0, (speed - 2.4) / 3));
-    const go = Math.min(1, speed / 1.4);
-    const before = Math.floor(phase / Math.PI);
-    phase += dt * (speed < 0.05 ? 0 : 3.6 + speed * 1.35);
-    st.foot = Math.floor(phase / Math.PI) !== before && go > 0.3;
-    if (speed < 0.05) phase += (Math.round(phase / Math.PI) * Math.PI - phase) * Math.min(1, dt * 8);
-    const s = Math.sin(phase);
-    const cc = Math.cos(phase);
-    const amp = (0.46 + run * 0.4) * go;
-    legs.forEach((l, i) => {
-      const q = i ? -1 : 1;
-      const th = s * q * amp;
-      l.up.rotation.x = -th;
-      l.low.rotation.x = Math.max(0, -cc * q) * (0.75 + run * 0.9) * go + 0.05;
-    });
-    const calmArm = 1 - go;
-    arms.forEach((a, i) => {
-      const q = i ? -1 : 1;
-      a.up.rotation.set(s * q * amp * 0.78 + 0.05, 0, q * (0.13 + run * 0.05));
-      a.low.rotation.x = -(0.22 + run * 1.1 + Math.max(0, -s * q) * 0.3 * go);
-      if (mood.point && i === 1) {
-        a.up.rotation.x = -1.25;
-        a.low.rotation.x = -0.25;
-      }
-      if (calmArm > 0.6 && mood.pockets) {
-        a.up.rotation.set(0.12, 0, q * 0.2);
-        a.low.rotation.x = -0.75;
-      }
-    });
-    lean += (run * 0.2 + go * 0.04 - lean) * Math.min(1, dt * 6);
-    hips.position.y = 0.95 + Math.abs(cc) * 0.026 * go - 0.013 * go + Math.sin(t * 1.7) * 0.003;
-    hips.rotation.set(0, s * 0.09 * go, 0);
-    torso.rotation.set(lean + Math.sin(t * 1.7) * 0.006, -s * 0.16 * go, -turn * 0.06);
-    head.rotation.set((mood.look ?? 0) - lean * 0.6 + 0.04, (mood.turn ?? 0) + s * 0.05 * go, 0);
-    drape(-legs[0].up.rotation.x, -legs[1].up.rotation.x, speed, t, dt);
-  }
-  update(0.016, 0, 0);
-  return { root, head, update, st, mat };
 }
 
 export function cat(coat) {

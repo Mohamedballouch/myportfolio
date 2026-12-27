@@ -10,6 +10,8 @@ A portfolio that opens as a small third-person detective game in 3D. The visitor
 - Each case has its own animated object in the window and opens a case file. The rain stops and the sun rises at the sea front, where the phone leads to contact details.
 - The case board pins up all eight cases and ties them together by the tools they share. Press a tool to follow its string; a shared tool in an open case leads back to the board.
 - The street is lived in: rooms with people behind the windows, a café, an orange juice cart, a passage of lanterns with a fountain, mopeds, taxis and stray cats.
+- **The detective** is modelled in code: a sculpted face and gloves, feet that stay where they are put, and a coat whose skirt is simulated cloth, so it swings, folds and settles.
+- **Torch** (F) lights the rain and shows chalk arrows on the ground. They lead to the next case, and end in a ring with its number.
 - **Machine view** (V) redraws the street as points, by distance from the detective, and puts a box and a name on what is in sight. The names come from the scene itself. No AI model is running, and the screen says so.
 - **Doors** of the four jobs, the school and the lab stand ajar when you come near and open when you look inside. Behind each is a room about the work done there.
 - **Music** is played live by the page once sound is on: bass, brushes and an oud. It is muffled in the street, clear when a door is open, and changes key at sunrise.
@@ -56,7 +58,10 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `game/city-offices.js`       | The doors that open, and the six rooms behind them                               |
 | `game/city-parts.js`         | Shapes, materials and joining, shared by the objects and the rooms               |
 | `game/city-rooms.js`         | The rooms behind the windows, and the lights of the town further off             |
-| `game/city-people.js`        | The walker, the cat and passers-by                                               |
+| `game/city-hero.js`          | The detective: body, face, coat, and how they walk                               |
+| `game/city-sculpt.js`        | Clay: soft shapes that melt together, a skin around them, knees and elbows       |
+| `game/city-torch.js`         | The torch beam, and the chalk that only shows inside it                          |
+| `game/city-people.js`        | The cat, passers-by and the people at the café                                   |
 | `game/city-car.js`           | Cars and taxis, with rain on the paint                                           |
 | `game/city-sky.js`           | Sky, sea, rain, wet ground, mist and the film look                               |
 | `game/city-lens.js`          | Contact shadows, focus and the points of the machine view                        |
@@ -98,4 +103,4 @@ The publishing workflow is manual and restricted to `main`. Custom-domain DNS se
 
 ## Validation
 
-Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, the names in the machine view, an object in the window for every project, a room behind every job's door, the keys of the music, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.
+Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, the names in the machine view, an object in the window for every project, a room behind every job's door, the keys of the music, the detective’s shape, stride and coat, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.

@@ -111,9 +111,9 @@
 .city button:hover {
   filter: brightness(1.12);
 }
-.city[data-mode="title"] :is(.goal, .radar, .open-list, .sense, .snap, .marks, .caption, .place, .pin, .act, .stick, .run),
+.city[data-mode="title"] :is(.goal, .radar, .open-list, .torch, .sense, .snap, .marks, .caption, .place, .pin, .act, .stick, .run),
 .city:not([data-mode="title"]) .front,
-.city[data-mode="file"] :is(.goal, .radar, .open-list, .sense, .snap, .marks, .caption, .place, .pin, .act, .stick, .run) {
+.city[data-mode="file"] :is(.goal, .radar, .open-list, .torch, .sense, .snap, .marks, .caption, .place, .pin, .act, .stick, .run) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -209,8 +209,10 @@
   min-height: 44px;
   background: rgba(8, 22, 24, 0.82);
   font-weight: 600;
+  line-height: 1.15;
 }
-/* two more ways to look at the street */
+/* three more ways to look at the street */
+.city .torch,
 .city .sense,
 .city .snap {
   position: absolute;
@@ -224,10 +226,13 @@
   font-size: 14px;
   line-height: 1.15;
 }
-.city .snap {
+.city .sense {
   top: 272px;
 }
-.city :is(.sense, .snap) kbd {
+.city .snap {
+  top: 324px;
+}
+.city :is(.torch, .sense, .snap) kbd {
   display: inline-block;
   margin-left: 5px;
   padding: 0 5px;
@@ -238,7 +243,11 @@
   background: #7fe3d0;
   color: #0b1513;
 }
-.city .sense[aria-pressed="true"] kbd {
+.city .torch[aria-pressed="true"] {
+  background: #ffe6a8;
+  color: #0b1513;
+}
+.city :is(.torch, .sense)[aria-pressed="true"] kbd {
   background: rgba(11, 21, 19, 0.16);
 }
 .city .marks {
@@ -264,7 +273,7 @@
 }
 
 /* the camera comes in from the dark */
-.city.arrive :is(.goal, .radar, .open-list, .sense, .snap, .marks, .place, .pin, .act, .stick, .run) {
+.city.arrive :is(.goal, .radar, .open-list, .torch, .sense, .snap, .marks, .place, .pin, .act, .stick, .run) {
   visibility: hidden;
 }
 .city.arrive .black {
@@ -408,7 +417,7 @@
 }
 @media (pointer: coarse) {
   .city .front .keys,
-  .city :is(.act, .sense, .snap) kbd {
+  .city :is(.act, .torch, .sense, .snap) kbd {
     display: none;
   }
   /* above the thumb stick, or beside it when the screen is low */
@@ -990,27 +999,33 @@
   top: 122px;
   font-size: 15px;
 }
-.city[data-tall="true"] :is(.sense, .snap) {
+.city[data-tall="true"] :is(.torch, .sense, .snap) {
   width: 96px;
 }
-.city[data-tall="true"] .sense {
+.city[data-tall="true"] .torch {
   top: 174px;
 }
-.city[data-tall="true"] .snap {
+.city[data-tall="true"] .sense {
   top: 226px;
 }
+.city[data-tall="true"] .snap {
+  top: 278px;
+}
 /* no room for a column: the buttons stand beside the compass */
-.city[data-low="true"]:not([data-tall="true"]) :is(.open-list, .sense, .snap) {
+.city[data-low="true"]:not([data-tall="true"]) :is(.open-list, .torch, .sense, .snap) {
   right: calc(max(16px, 2.4vw) + 150px);
 }
 .city[data-low="true"]:not([data-tall="true"]) .open-list {
   top: 18px;
 }
-.city[data-low="true"]:not([data-tall="true"]) .sense {
+.city[data-low="true"]:not([data-tall="true"]) .torch {
   top: 68px;
 }
-.city[data-low="true"]:not([data-tall="true"]) .snap {
+.city[data-low="true"]:not([data-tall="true"]) .sense {
   top: 118px;
+}
+.city[data-low="true"]:not([data-tall="true"]) .snap {
+  top: 168px;
 }
 .city[data-low="true"] .front p {
   display: none;
