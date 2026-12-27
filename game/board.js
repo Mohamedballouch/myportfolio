@@ -28,7 +28,8 @@ export function boardHTML({ lang, w, seen, name, others }) {
   return `<header><h2 tabindex="-1">${w.list}</h2><p class="done">${w.opened(seen.size)}</p><button type="button" data-do="list">${w.closeList}</button></header>
 <p class="how" role="status">${w.how}</p>
 <div class="board"><svg class="strings" aria-hidden="true"></svg><ul class="photos">${ORDER.map(photo).join("")}</ul><ul class="tags">${LAID.map(tag).join("")}</ul></div>
-<h3>${w.also}</h3><ul class="also">${others.map((o) => `<li><button type="button" data-go="${esc(o.id)}">${esc(o.name)}</button></li>`).join("")}</ul>`;
+<h3>${w.also}</h3><ul class="also">${others.map((o) => `<li><button type="button" data-go="${esc(o.id)}">${esc(o.name)}</button></li>`).join("")}</ul>
+<p class="real">${w.real}</p>`;
 }
 
 // Strings run from each tool to its cases. With no room for that, they run from case to case.

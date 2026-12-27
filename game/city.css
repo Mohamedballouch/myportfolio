@@ -429,7 +429,7 @@
   }
 }
 .city .place::before {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 .city .file .in::before {
   content: "";
@@ -699,6 +699,29 @@
 .city .place.show {
   opacity: 1;
 }
+.city .place .street {
+  display: inline-flex;
+  gap: 0.7em;
+  align-items: baseline;
+  margin: 0 0 8px;
+  padding: 5px 12px 6px;
+  color: #fbf8ec;
+  background: #123f8c;
+  border: 2px solid #f1ede0;
+  outline: 2px solid #123f8c;
+  border-radius: 3px;
+  text-shadow: none;
+}
+.city .place b {
+  font: 400 21px / 1 "League Gothic", Impact, sans-serif;
+  letter-spacing: 0.04em;
+}
+.city .place bdi {
+  font: 500 16px / 1 "Reem Kufi", sans-serif;
+}
+.city .place bdi:empty {
+  display: none;
+}
 .city .place strong {
   display: block;
   font: 400 clamp(44px, 5.4vw, 78px) / 0.95 "League Gothic", Impact, sans-serif;
@@ -802,6 +825,17 @@
   }
   .city .place {
     bottom: max(30%, 244px);
+  }
+  .city .place::before {
+    display: none;
+  }
+  .city .place .street {
+    flex-direction: column;
+    gap: 4px;
+    padding: 5px 10px 6px;
+  }
+  .city .place b {
+    font-size: 18px;
   }
   .city[data-belt="beside"] .place {
     left: 170px;
@@ -1280,6 +1314,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+.city .cases .real {
+  max-width: 78ch;
+  margin: 22px 0 34px;
+  color: #2a1208;
+  font-weight: 500;
+  font-size: 16px;
 }
 .city .also button {
   min-height: 46px;

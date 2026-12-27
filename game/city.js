@@ -12,7 +12,7 @@ import { copy } from "../translations.js";
 import { caseHTML, contactHTML, jobHTML, projectTitle, researchHTML, schoolHTML } from "./cards.js";
 import { boardHTML, follow, isShared, tie } from "./board.js";
 import { words } from "./copy.js";
-import { ORDER, ZONES } from "./places.js";
+import { ORDER, STREETS, ZONES, ZONE_STREETS } from "./places.js";
 import { picture } from "./pictures.js";
 import { FINDS, TOOLS } from "./icons.js";
 import { OUTLINE, TILES, outline, starSVG } from "./star.js";
@@ -53,7 +53,7 @@ const HTML = `
 <div class="belt">${[["board", "open-list", "list", "L"], ["bag", "bag", "bag", "B"], ["torch", "torch", "torch", "F"], ["sight", "sense", "sight", "V"], ["card", "snap", "card", "P"]].map(([icon, name, act, key]) => `<button type="button" class="${name}" data-do="${act}"${/torch|sense/.test(name) ? ' aria-pressed="false"' : ""}><i>${TOOLS[icon]}</i><span></span><kbd aria-hidden="true">${key}</kbd></button>`).join("")}</div>
 <canvas class="marks" aria-hidden="true"></canvas>
 <p class="caption" role="status"></p>
-<div class="place" aria-live="polite"><strong></strong><span></span></div>
+<div class="place" aria-live="polite"><p class="street"><b></b> <bdi lang="ar"></bdi></p><strong></strong><span></span></div>
 <div class="pin" aria-hidden="true"><i></i><b></b></div>
 <button type="button" class="act" data-do="open"><kbd>E</kbd><span></span></button>
 <div class="hold" hidden><button type="button" data-do="flip"><span></span><kbd>T</kbd></button><p role="status"></p></div>
@@ -88,7 +88,7 @@ async function build(root, shell, lang) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let w = words[lang];
   await Promise.race([
-    Promise.all([document.fonts.load("700 100px 'League Gothic'", "INPT"), document.fonts.load("600 100px 'Reem Kufi'", "مقهى سينما بقالة أتاي زرابي الدار البيضاء")]),
+    Promise.all([document.fonts.load("700 100px 'League Gothic'", "INPT"), document.fonts.load("600 100px 'Reem Kufi'", `مقهى بقالة أتاي سينما ريالطو السوق المركزي الدار البيضاء ${Object.values(STREETS).map((s) => s[1] ?? "").join(" ")}`)]),
     new Promise((r) => setTimeout(r, 3000)),
   ]);
   const touch = matchMedia("(pointer: coarse)").matches;
@@ -833,6 +833,9 @@ async function build(root, shell, lang) {
     const [name, about] = [...w.zones, w.passage, w.souk][zone];
     $(".place strong").textContent = name;
     $(".place span").textContent = about;
+    const [street, arabic] = STREETS[ZONE_STREETS[zone]];
+    $(".place b").textContent = street;
+    $(".place bdi").textContent = arabic ?? "";
   }
   // the parts that are only words
   function label() {

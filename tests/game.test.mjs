@@ -256,3 +256,15 @@ test("the detective keeps a foot on the ground, limbs in one piece, and a coat t
   walk(0, 1, { wind: 0 });
   assert.ok(h.skirt.out.every((v, i) => Math.abs(v - before[i]) < 0.004));
 });
+
+test("every stretch of the walk has a real street, and every street has its plate", async () => {
+  const { STREETS, ZONES, ZONE_STREETS } = await import("../game/places.js");
+  assert.equal(ZONE_STREETS.length, ZONES.length + 2);
+  for (const key of ZONE_STREETS) assert.ok(STREETS[key], key);
+  const city = readFileSync(new URL("../game/city-world.js", import.meta.url), "utf8");
+  for (const [key, [name, arabic]] of Object.entries(STREETS)) {
+    assert.ok(city.includes(`H.street("${key}"`) || city.includes(`STREETS.${key})`), key);
+    assert.match(name, /^[A-Z][A-Za-z ]+$/);
+    if (arabic) assert.match(arabic, /^[\u0600-\u06ff ]+$/);
+  }
+});

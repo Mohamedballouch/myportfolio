@@ -2,15 +2,18 @@
 import * as THREE from "three";
 import { Batch, BOX, PLANE, CYL, mat4, rand, textures, lettering, paint, weather } from "./city-kit.js";
 import { makeRooms, ROOM } from "./city-rooms.js";
-import { BUSH, makeLife, starLight } from "./city-life.js";
-import { makeFlags, makeGate } from "./city-gate.js";
+import { BUSH, arch, makeLife, starLight } from "./city-life.js";
+import { GATE, makeFlags, makeGate } from "./city-gate.js";
 import { makeSouk } from "./city-souk.js";
+import { plates } from "./city-plates.js";
+import { STREETS } from "./places.js";
 import { THINGS, label } from "./city-things.js";
 import { entrance } from "./city-offices.js";
 
 export const FRONT = 9; // distance from the middle of the road to the house fronts
 export const KERB = 0.16;
 const CREAM = "#e6dcc2";
+const BLOOM = new THREE.IcosahedronGeometry(1, 0);
 const CLOTH = new THREE.PlaneGeometry(1, 1, 1, 3).translate(0, -0.5, 0);
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 
@@ -122,6 +125,7 @@ export function buildWorld(scene, texts) {
   const batch = new Batch();
   const root = new THREE.Group();
   scene.add(root);
+  const plate = plates(root);
   const colliders = []; // [minX, maxX, minZ, maxZ]
   const spots = [];
   const moving = [];
@@ -205,6 +209,16 @@ export function buildWorld(scene, texts) {
         letter(text);
         if (opt.name) named.push([opt.name, letter]);
         neons.push({ mat, base: opt.power ?? 1.9, flicker: opt.flicker ?? 0, seed: r() * 100 });
+      },
+      // a street name, on two brackets a hand from the wall
+      street(key, x, y, zz, pw = 1.4) {
+        H.box("metal", x, y - pw / 4.5 - 0.02, zz - 0.03, pw + 0.05, pw / 2.25 + 0.04, 0.04, "#20262a");
+        plate(at(mat4(x, y, zz)), pw, ...STREETS[key]);
+      },
+      // the name of a building, carved over its door
+      carved(name, x, y, zz, pw = 2.1) {
+        H.box("smooth", x, y - pw / 16 - 0.03, zz - 0.05, pw + 0.08, pw / 8 + 0.06, 0.08, "#b9ad92");
+        plate(at(mat4(x, y, zz)), pw, name, null, "stone");
       },
       group(x, y, zz) {
         const g = new THREE.Group();
@@ -451,8 +465,8 @@ export function buildWorld(scene, texts) {
     } else H.box("roller", x, 0.1, 0.12, sw, 3, 0.08, "#6f7a76", null);
     H.box("smooth", x, 3.2, 0.14, sw + 0.5, 0.75, 0.24, "#1a2220");
     for (const s of [-1, 1]) H.box("smooth", x + s * (sw / 2 + 0.16), 0, 0.12, 0.3, 3.3, 0.26, H.o.trim ?? CREAM);
-    if (sign) H.sign(sign, x + (arabic ? -sw * 0.18 : 0), 3.58, 0.29, 0.42, { colour, flicker: 0.04 });
-    if (arabic) H.sign(arabic, x + sw * 0.3, 3.58, 0.29, 0.4, { colour, font: "600 100px 'Reem Kufi', sans-serif" });
+    if (sign) H.sign(sign, x + (arabic ? -sw * 0.18 : 0), 3.58, 0.29, 0.42, { colour, flicker: 0.04, halo: 0.2, pad: 14, space: 3, fit: sw * (arabic ? 0.56 : 1.02) });
+    if (arabic) H.sign(arabic, x + sw * 0.3, 3.58, 0.29, 0.4, { colour, halo: 0.2, pad: 14, fit: sw * 0.42, font: "600 100px 'Reem Kufi', sans-serif" });
     if (awning) H.geo("awning", BOX, x, 3.05, 0.95, 0xffffff, { s: [sw + 0.3, 0.04, 1.7], rot: [0.38, 0, 0], uv: [0, 0, sw / 2, 1] });
   };
   const blade = (H, text, x, y, h, colour) => {
@@ -492,8 +506,9 @@ export function buildWorld(scene, texts) {
     s.wide = true;
   } });
   house({ side: -1, z: -29, w: 14, floors: 4, tone: "#dccdb0", trim: "#f4eee0", shutters: GREEN, seed: 5, lit: 0.4, deco: true, frieze: true, balconies: (f, c) => c % 2 === 0, build(H) {
-    shop(H, 3.6, 5, { open: true, sign: "CAFÉ", arabic: "مقهى", colour: "#ffd48a" });
-    shop(H, 10.4, 5, { sign: "TABAC", colour: "#ff9d7a" });
+    shop(H, 3.6, 5, { sign: "PETIT POUCET", colour: "#ff9d7a" });
+    shop(H, 10.4, 5, { open: true, sign: "CAFÉ DE FRANCE", arabic: "مقهى", colour: "#ffd48a" });
+    H.street("boulevard", 7, 2.5, 0.31, 1.3);
     H.wallPool(7, 8, 16, 12, "#ff9a5a", 0.06);
   } });
   house({ side: -1, z: -44, w: 34, floors: 1, gh: 5.6, tone: "#c79a4c", trim: "#eedcae", seed: 8, bare: true, noCornice: true, build(H) {
@@ -514,9 +529,15 @@ export function buildWorld(scene, texts) {
   house({ side: -1, z: -82, w: 16, floors: 5, tone: "#e3ded2", trim: "#f6f2e8", shutters: "#3d6f86", seed: 12, lit: 0.38, bands: true, deco: true, cols: 5, balconies: (f, c) => c === 0 || c === 4, build(H) {
     H.bay(8, 1.75, H.gh, H.top);
     H.door(8, 1.9, 2.7);
-    shop(H, 3, 4, { sign: "BARBIER", colour: "#a6f0d6", open: true, awning: false });
-    shop(H, 13, 4, { sign: "PHOTO", colour: "#ffe3a6" });
-    blade(H, "HÔTEL", 6, 10.2, 5.4, "#ff6b57");
+    H.carved("HÔTEL LINCOLN", 8, 3.58, 0.28, 2.3);
+    shop(H, 3, 4, { sign: "LIBRAIRIE FARAIRRE", colour: "#a6f0d6", open: true, awning: false });
+    shop(H, 13, 4, { sign: "PHILATÉLIE", colour: "#ffe3a6" });
+    blade(H, "LINCOLN", 6, 10.2, 6.4, "#ff6b57");
+    // horseshoe arches round the upper windows, a band of tiles, and green eaves
+    const loggia = new THREE.ExtrudeGeometry(arch(3.1, 3, 2.5, 2.62), { depth: 0.2, bevelEnabled: false, curveSegments: 18 });
+    for (const f of [3, 4]) for (const c of [0, 1, 3, 4]) H.geo("smooth", loggia, 3.2 * (c + 0.5), H.gh + (f - 1) * H.fh + 0.72, 0.06, "#f6f2e8");
+    for (const e of [0, 1]) H.box("zellige", 3.05 + e * 9.9, H.gh + 0.12, 0.1, 6, 0.5, 0.16, 0xffffff, "world", 1);
+    for (let i = 0; i < 40; i++) H.geo("wood", CYL, 0.2 + i * 0.4, H.top - 0.38, 0.5, i % 2 ? "#1c6b50" : "#17583f", { s: [0.17, 1.1, 0.17], rot: [1.05, 0, 0] });
     H.wallPool(6, 10, 9, 9, "#ff5a48", 0.2);
   } });
   house({ side: -1, z: -99, w: 26, floors: 4, gh: 5.4, tone: "#e2d8bb", trim: "#f3ead0", shutters: GREEN, seed: 17, lit: 0.34, cols: 8, balconies: (f, c) => (f === 1 ? c > 0 && c < 7 : f === 3 && (c === 2 || c === 5)), noCornice: true, build(H) {
@@ -534,23 +555,27 @@ export function buildWorld(scene, texts) {
     H.door(18.2, 1.9, 2.8, { real: true });
     doorSpot(H, "Exakis Nelite", 18.2, { w: 1.9, h: 2.72, c: "#7a3420" });
     H.box("smooth", 13, 5.75, 0.5, 11, 0.95, 0.3, "#13201d");
+    H.street("boulevard", 20.8, 2.25, 0.86, 1.25);
     H.sign("EXAKIS NELITE", 13, 6.24, 0.68, 0.66, { space: 6 });
     H.ledge(H.top - 0.1, 0.3, 1);
     for (let i = 0; i < 65; i++) H.geo("wood", CYL, 0.2 + i * 0.4, H.top + 0.45, 0.35, i % 2 ? "#1c6b50" : "#17583f", { s: [0.17, 1.5, 0.17], rot: [1.05, 0, 0] });
     H.box("plaster", 13, H.top + 0.2, -1.2, 26, 1.1, 0.4, "#e2d8bb");
   } });
   house({ side: -1, z: -128, w: 20, floors: 4, tone: "#d8cbb4", trim: "#f3ecdc", shutters: "#235a72", seed: 23, lit: 0.36, deco: true, frieze: true, balconies: (f, c) => (f + c) % 3 === 0, build(H) {
-    shop(H, 4.2, 5.4, { sign: "TAPIS", arabic: "زرابي", colour: "#ffd48a" });
+    shop(H, 4.2, 5.4, { sign: "AUX CURIOSITÉS MAROCAINES", colour: "#ffd48a" });
     shop(H, 10.6, 5, { open: true, sign: "THÉ", arabic: "أتاي", colour: "#b6ec9c" });
     H.door(16.4);
+    H.street("habous", 18.75, 3.62, 0.16, 1.3);
   } });
   // right side
   house({ side: 1, z: 6, w: 20, floors: 4, tone: "#e6e0d2", trim: "#f7f3e9", shutters: "#2f6b5a", seed: 31, lit: 0.36, deco: true, cols: 6, balconies: (f, c) => c === 1 || c === 4, build(H) {
     H.bay(1.7, 1.45, H.gh, H.top);
     H.bay(18.3, 1.45, H.gh, H.top);
-    shop(H, 5, 6, { open: true, kind: 1, sign: "PHARMACIE", colour: "#7dffb0", awning: false });
+    shop(H, 5, 6, { open: true, kind: 1, sign: "GRANDE PHARMACIE COMMERCIALE", colour: "#7dffb0", awning: false });
     H.door(12.2);
-    shop(H, 16.8, 4.6, { sign: "TAILLEUR", colour: "#ffe3a6" });
+    H.carved("IMMEUBLE ASSAYAG", 12.2, 3.58, 0.28);
+    H.street("nations", 9.5, 2.55, 0.16, 1.5);
+    shop(H, 16.8, 4.6, { sign: "SCALI", colour: "#ffe3a6" });
     H.box("glow", 1.2, 5, 0.9, 0.16, 0.42, 1.2, "#2be07c");
     H.box("glow", 1.2, 4.6, 0.9, 0.16, 1.2, 0.42, "#2be07c");
     H.wallPool(1.4, 5, 7, 7, "#2be07c", 0.24);
@@ -573,6 +598,7 @@ export function buildWorld(scene, texts) {
     H.sign("3W MEDIA", 10.4, 4.5, 0.3, 0.75, { colour: "#fff0c8" });
     H.door(3.2, 1.7, 2.7, { real: true });
     doorSpot(H, "3W Media", 3.2, { w: 1.7, h: 2.62, c: "#7c1f1a" });
+    H.street("allal", 1.05, 2.75, 0.16, 1.4);
     blade(H, "MEDIA", 15.2, 8.4, 5, "#ff8a5e");
     H.wallPool(14, 8, 7, 8, "#ff7a4a", 0.2);
     for (const [x, h] of [[4, 3], [6.5, 2]]) {
@@ -590,14 +616,47 @@ export function buildWorld(scene, texts) {
     H.box("smooth", 13, 4.1, 0.24, 26, 1.25, 0.4, "#0e1414");
     H.sign("BLACKSTONE EIT", 13, 4.72, 0.48, 0.78, { space: 8 });
     vitrine(H, "archive", 5.6, 3.2);
+    H.street("boulevard", 11.55, 2.7, 0.47, 1.5);
     H.door(16.6, 2.1, 2.8, { real: true });
     doorSpot(H, "BlackStone Eit", 16.6, { w: 2.1, h: 2.72, c: "#2f2622" });
     H.wallPool(13, 4.7, 22, 5, "#ffe0a0", 0.3, 0.46);
     H.wallPool(13, 12, 24, 16, "#bfe0d0", 0.12, 0.48);
   } });
-  house({ side: 1, z: -61, w: 14, floors: 3, tone: "#e0cba4", trim: "#f6edd8", shutters: GREEN, seed: 47, lit: 0.4, deco: true, frieze: true, balconies: (f, c) => c === 1 || c === 2, build(H) {
-    shop(H, 3.6, 5, { open: true, kind: 2, sign: "ÉPICERIE", arabic: "بقالة", colour: "#ffd48a" });
-    shop(H, 10.4, 5, { sign: "LIBRAIRIE", colour: "#ffe9c2" });
+  house({ side: 1, z: -61, w: 14, floors: 3, tone: "#e0cba4", trim: "#f6edd8", shutters: GREEN, seed: 47, lit: 0.4, deco: true, frieze: true, cols: 5, balconies: (f, c) => (f === 2 ? c > 0 && c < 4 : c === 0 || c === 4), build(H) {
+    shop(H, 2.4, 3.8, { open: true, kind: 2, sign: "ÉPICERIE", arabic: "بقالة", colour: "#ffd48a" });
+    shop(H, 11.6, 3.8, { open: true, kind: 2, sign: "FLEURS", colour: "#ffb3c8" });
+    // the gateway of the central market
+    const T = "#f3e6c8";
+    const cut = (...a) => new THREE.ExtrudeGeometry(arch(...a), { depth: 1, bevelEnabled: false, curveSegments: 26 });
+    H.geo("plaster", cut(4.1, 6.9, 2.8, 4.1), 7, 0, 0.05, "#dcc08c", { s: [1, 1, 0.62] });
+    H.geo("zellige", cut(3.5, 4.55, 2.86, 4.13), 7, 0, 0.67, 0xffffff, { s: [1, 1, 0.07], scale: 0.8 });
+    H.pane(ROOM.cafe + 2, 7, 0.1, 0.1, 2.9, 4.1);
+    for (const e of [-1, 1]) H.box("smooth", 7 + e * 1.92, 0, 0.7, 0.26, 6.9, 0.16, T);
+    H.box("smooth", 7, 4.7, 0.72, 3.6, 1.9, 0.1, "#13302c");
+    H.box("smooth", 7, 6.86, 0.42, 4.5, 0.26, 0.9, T);
+    for (let k = 0; k < 6; k++) {
+      H.box("plaster", 5.2 + k * 0.72, 7.1, 0.4, 0.5, 0.3, 0.5, "#dcc08c");
+      H.box("plaster", 5.2 + k * 0.72, 7.4, 0.4, 0.27, 0.24, 0.5, "#dcc08c");
+    }
+    H.sign("السوق المركزي", 7, 6.08, 0.8, 0.62, { colour: "#ffe2a0", fit: 3.2, font: "600 110px 'Reem Kufi', sans-serif" });
+    H.sign("MARCHÉ CENTRAL", 7, 5.2, 0.8, 0.52, { colour: "#ffe2a0", fit: 3.2, space: 5 });
+    H.wallPool(7, 4.4, 8, 8, "#ffc777", 0.34, 0.8);
+    H.floor(7, 2, 5.4, 4.4, "#ffc777", 0.55);
+    // buckets of flowers
+    for (let k = 0; k < 9; k++) {
+      const x = 9.95 + (k % 5) * 0.72 + (k > 4 ? 0.36 : 0);
+      const zz = k > 4 ? 0.92 : 0.5;
+      const y = k > 4 ? 0 : 0.26;
+      if (k < 5) H.box("wood", x, 0, zz, 0.7, 0.26, 0.42, "#6b4526");
+      H.geo("metal", CYL, x, y + 0.17, zz, "#8f9a98", { s: [0.15, 0.34, 0.15] });
+      for (let n = 0; n < 7; n++) {
+        const a = n * 2.4;
+        const q = 0.05 + n * 0.018;
+        H.geo("leaf", BLOOM, x + Math.cos(a) * q, y + 0.56 + (n % 3) * 0.06 - q * 0.4, zz + Math.sin(a) * q, n === 3 ? "#2f6f48" : ["#d8324a", "#f2c230", "#f4efe2", "#e0609a", "#e8762c"][k % 5], { s: [0.075, 0.07, 0.075], rot: [n, k, 0] });
+      }
+    }
+    const [a, b] = [H.world(9.6, 0, 0), H.world(13.4, 0, 1.12)];
+    block(a.x, b.x, a.z, b.z);
   } });
   house({ side: 1, z: -79, w: 28, floors: 5, gh: 5, fh: 3.3, tone: "#dcdcd0", trim: "#f2f0e6", seed: 53, bare: true, roof: false, build(H) {
     for (let f = 1; f < 5; f++) {
@@ -620,16 +679,23 @@ export function buildWorld(scene, texts) {
       H.box("smooth", x, 0.86, 0.14, ww + 0.3, 0.14, 0.3, "#f2f0e6");
       H.floor(x, 1.9, ww + 1.4, 3.4, "#dfeee6", 0.2);
     }
+    H.street("chaouia", 26.6, 4.14, 0.45, 1.5);
     H.box("smooth", 18, 3.4, 1.1, 5.4, 0.3, 2.2, "#eeead6");
     H.door(18, 2.2, 2.7, { real: true });
     doorSpot(H, "DXC Technology", 18, { w: 2.2, h: 2.62, c: "#24403c" });
   } });
   house({ side: 1, z: -108, w: 17, floors: 4, tone: "#dfd3bf", trim: "#f5efe2", shutters: "#7a3a2c", seed: 59, lit: 0.36, deco: true, cols: 5, piers: 5, balconies: (f, c) => c === 1 || c === 3, build(H) {
     H.bay(8.5, 1.5, H.gh, H.top);
-    shop(H, 4, 5.6, { sign: "CINÉMA", arabic: "سينما", colour: "#ff7a66", open: true, kind: 3, awning: false });
+    shop(H, 4, 5.6, { sign: "CINÉMA RIALTO", arabic: "سينما ريالطو", colour: "#ff7a66", open: true, kind: 3, awning: false });
+    // a canopy with bulbs along its edge
+    H.box("smooth", 4, 2.94, 0.85, 6.3, 0.2, 1.7, "#7c1f1a");
+    for (let k = 0; k < 19; k++) H.box("glow", 1.05 + k * 0.328, 3, 1.71, 0.09, 0.09, 0.05, "#ffdf9c");
+    H.floor(4, 1.6, 7, 4, "#ffb070", 0.4);
     H.door(9.6);
-    shop(H, 14, 4.4, { sign: "RADIO", colour: "#ffe3a6" });
-    blade(H, "CINÉMA", 0.9, 9.4, 6, "#ff6b57");
+    H.carved("IMMEUBLE MARET", 9.6, 3.52, 0.28);
+    H.street("quorri", 7.72, 2.5, 0.31, 1.25);
+    shop(H, 14, 4.4, { sign: "LE GRAND CAFÉ", colour: "#ffe3a6" });
+    blade(H, "RIALTO", 0.9, 9.4, 6, "#ff6b57");
     H.wallPool(1.4, 9, 8, 9, "#ff5a48", 0.18);
   } });
   house({ side: 1, z: -128, w: 24, floors: 2, gh: 4.6, fh: 3.4, tone: "#d5d8cc", trim: "#f0efe4", seed: 61, roof: false, lit: 0.6, cols: 7, build(H) {
@@ -649,6 +715,10 @@ export function buildWorld(scene, texts) {
     for (let i = 0; i < 6; i++) H.box("glow", 16.4 + i * 0.48, 0.6, 1.12, 0.3, 1.1, 0.04, i < 5 ? "#3fae5a" : "#123a22");
     H.floor(17.6, 2, 4, 3, "#66ff8c", 0.18);
   } });
+  // over the arch of the lantern passage, and on both sides of the gate
+  plate(mat4(-9.06, 5.42, -80, 1, 1, 1, 0, Math.PI / 2, 0), 2.1, ...STREETS.tazi);
+  plate(mat4(7.5, KERB + 5.52, GATE + 0.8), 2.1, ...STREETS.gate);
+  plate(mat4(7.5, KERB + 5.52, GATE - 0.8, 1, 1, 1, 0, Math.PI, 0), 2.1, ...STREETS.sea);
   // the street carries on behind you, but you do not
   for (const [side, z, w, floors, tone, shutters, seed] of [[-1, 24, 17, 4, "#d9c6a8", GREEN, 71], [-1, 42, 17, 3, "#e2ddcf", "#74382a", 72], [-1, 62, 19, 5, "#d6cbb6", GREEN, 73], [1, 24, 17, 5, "#e6e0d2", "#235a72", 74], [1, 42, 17, 4, "#cf9c84", GREEN, 75], [1, 62, 19, 3, "#dcdcd0", "#74382a", 76]]) house({ side, z, w, floors, tone, shutters, seed, lit: 0.36, deco: seed % 2 === 0, frieze: seed % 3 === 0, trim: "#f4eddc", build(H) { shop(H, w * 0.28, 5, {}); shop(H, w * 0.74, 5, { open: seed % 2 === 0, kind: seed % 4 }); } });
   batch.add("plaster", BOX, mat4(0, 10, 80, 60, 20, 10), "#8c7f6c");
@@ -838,7 +908,7 @@ export function buildWorld(scene, texts) {
   // newsstand
   {
     const x = 6.1;
-    const z = -66.5;
+    const z = -84.2;
     batch.add("wood", BOX, mat4(x, KERB + 1.2, z, 1.5, 2.4, 2.4), "#1d5a4a");
     batch.add("wood", BOX, mat4(x, KERB + 2.5, z, 2, 0.16, 3), "#13403a");
     batch.add("back", PLANE, mat4(x - 0.76, KERB + 1.6, z, 2, 1.1, 1, 0, -Math.PI / 2, 0), 0xffffff, null);

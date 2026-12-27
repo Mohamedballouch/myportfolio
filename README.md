@@ -12,9 +12,10 @@ A portfolio that opens as a small third-person detective game in 3D. The visitor
 - The street is lived in: rooms with people behind the windows, a café, an orange juice cart, a passage of lanterns with a fountain, mopeds, taxis and stray cats.
 - **The souk** fills the last stretch before the sea: a wall of Beni Ourain and Berber rugs, slippers, tagines, Fes plates, pierced brass lanterns, and mint tea poured from high up. Further up are the spice bowls outside the grocer’s and the guerrab, the water seller, with a hand bell. Moroccan flags fly from the school, one of the offices and the gate.
 - **The city gate** ends the boulevard, with horseshoe arches, zellige and green roof tiles. The star over the arch lights one piece for every case opened, and its eight lanterns light one by one as souvenirs are found.
+- **Real names**: the corners carry blue enamel plates with real street names (Boulevard Mohammed V, Place des Nations Unies, Passage Tazi, Rue Chaouia), and the shops and buildings are ones the city has or had: the Marché Central, the Hôtel Lincoln, the Cinéma Rialto, the Café de France, the Librairie Farairre. They come from OpenStreetMap and press articles, in plain lettering without logos. They stand closer together than in the city, and the company offices and INPT are not really on this boulevard; the case board says so.
 - **Souvenirs**: eight small things to find on the way, from a nouss-nouss to a zellige tile. Each one turns once in front of the camera, with its Arabic name and a line about it, and goes into the bag (B). The bag gives a hint for the missing ones and can walk you there.
 - **The screen** is drawn from one shape, the eight-point star of Moroccan tilework: the progress star that is laid piece by piece, the compass, the five tools, the pin and the key prompt.
-- **The detective** is modelled in code: a sculpted face and gloves, feet that stay where they are put, and a coat whose skirt is simulated cloth, so it swings, folds and settles.
+- **The detective** is modelled in code: a sculpted face with a short beard, a trench coat with straps, buckles and pocket flaps, a striped wool scarf whose loose end flies when running, and a satchel with a brass star for the souvenirs. Feet stay where they are put, and the skirt of the coat is simulated cloth. Left alone, the detective takes notes or straightens the hat.
 - **Torch** (F) lights the rain and shows chalk arrows on the ground. They lead to the next case, and end in a ring with its number.
 - **Machine view** (V) redraws the street as points, by distance from the detective, and puts a box and a name on what is in sight. The names come from the scene itself. No AI model is running, and the screen says so.
 - **Doors** of the four jobs, the school and the lab stand ajar when you come near and open when you look inside. Behind each is a room about the work done there.
@@ -61,6 +62,7 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `game/city-life.js`          | The lantern passage, the blue steps, the juice cart, mopeds, café guests         |
 | `game/city-gate.js`          | The old city gate with its star and lanterns, and the flags                      |
 | `game/city-souk.js`          | The souk, the spice stall, the tea table and the water seller                    |
+| `game/city-plates.js`        | The enamel street plates and the names carved over the doors                     |
 | `game/city-goods.js`         | Tagine, teapot, glasses, slippers, spices, lantern and tile, as lists of parts   |
 | `game/city-finds.js`         | The eight souvenirs: waiting, picked up, put away                                |
 | `game/star.js`               | The eight-point star, shared by the screen and the gate                          |
@@ -113,4 +115,4 @@ The publishing workflow is manual and restricted to `main`. Custom-domain DNS se
 
 ## Validation
 
-Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, the names in the machine view, an object in the window for every project, a room behind every job's door, the keys of the music, the detective’s shape, stride and coat, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.
+Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, the names in the machine view, an object in the window for every project, a room behind every job's door, a street plate for every stretch of the walk, the keys of the music, the detective’s shape, stride and coat, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.
