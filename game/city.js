@@ -14,6 +14,8 @@ import { boardHTML, follow, isShared, tie } from "./board.js";
 import { words } from "./copy.js";
 import { ORDER, ZONES } from "./places.js";
 import { picture } from "./pictures.js";
+import { FINDS, TOOLS } from "./icons.js";
+import { OUTLINE, TILES, outline, starSVG } from "./star.js";
 import { sfx } from "./sound.js";
 import { drawSight } from "./sight.js";
 import { postcard } from "./postcard.js";
@@ -21,6 +23,8 @@ import { buildWorld, KERB } from "./city-world.js";
 import { makePaths } from "./city-paths.js";
 import { detective } from "./city-hero.js";
 import { makeTorch, SPREAD } from "./city-torch.js";
+import { makeFinds } from "./city-finds.js";
+import { GATE } from "./city-gate.js";
 import { cat, passer } from "./city-people.js";
 import { car, carsWet } from "./city-car.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
@@ -44,12 +48,9 @@ const HTML = `
   <div class="menu"><button type="button" data-do="start"></button><button type="button" data-do="list"></button></div>
   <p class="keys"></p>
 </div>
-<div class="goal"><button type="button" data-do="lead"><span class="what"></span><small></small></button><p class="count" role="status"></p></div>
+<div class="goal"><span class="tiles"></span><button type="button" data-do="lead"><span class="what"></span><small></small></button><p class="count" role="status"></p></div>
 <canvas class="radar" width="176" height="176" aria-hidden="true"></canvas>
-<button type="button" class="open-list" data-do="list"></button>
-<button type="button" class="torch" data-do="torch" aria-pressed="false"><span></span><kbd>F</kbd></button>
-<button type="button" class="sense" data-do="sight" aria-pressed="false"><span></span><kbd>V</kbd></button>
-<button type="button" class="snap" data-do="card"><span></span><kbd>P</kbd></button>
+<div class="belt">${[["board", "open-list", "list", "L"], ["bag", "bag", "bag", "B"], ["torch", "torch", "torch", "F"], ["sight", "sense", "sight", "V"], ["card", "snap", "card", "P"]].map(([icon, name, act, key]) => `<button type="button" class="${name}" data-do="${act}"${/torch|sense/.test(name) ? ' aria-pressed="false"' : ""}><i>${TOOLS[icon]}</i><span></span><kbd aria-hidden="true">${key}</kbd></button>`).join("")}</div>
 <canvas class="marks" aria-hidden="true"></canvas>
 <p class="caption" role="status"></p>
 <div class="place" aria-live="polite"><strong></strong><span></span></div>
@@ -61,6 +62,8 @@ const HTML = `
 <aside class="file" hidden><div class="in"></div></aside>
 <div class="cases" hidden role="dialog"><div class="in"></div></div>
 <div class="card" hidden role="dialog"><div class="in"></div></div>
+<div class="trove" hidden role="dialog"><div class="in"></div></div>
+<div class="found" role="status"></div>
 <div class="black" aria-hidden="true"></div>
 <p class="hint"></p>`;
 
@@ -85,7 +88,7 @@ async function build(root, shell, lang) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let w = words[lang];
   await Promise.race([
-    Promise.all([document.fonts.load("700 100px 'League Gothic'", "INPT"), document.fonts.load("600 100px 'Reem Kufi'", "مقهى سينما بقالة أتاي")]),
+    Promise.all([document.fonts.load("700 100px 'League Gothic'", "INPT"), document.fonts.load("600 100px 'Reem Kufi'", "مقهى سينما بقالة أتاي زرابي الدار البيضاء")]),
     new Promise((r) => setTimeout(r, 3000)),
   ]);
   const touch = matchMedia("(pointer: coarse)").matches;
@@ -157,6 +160,7 @@ async function build(root, shell, lang) {
     wetParts.push(m);
   }
   const probes = makeProbes(renderer, scene);
+  const finds = makeFinds(scene, world.finds);
   const mist = makeMist(scene);
   const coast = makeCoast(scene, sky, { gulls: touch ? 7 : 10 });
 
@@ -251,10 +255,12 @@ async function build(root, shell, lang) {
     cam.aspect = W / H;
     cam.updateProjectionMatrix();
     marksRatio = Math.min(2, window.devicePixelRatio || 1);
-    keepClear = [".goal", ".radar", ".open-list", ".torch", ".sense", ".snap", ".caption"].map((q) => $(q)).map((e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetWidth + 8, e.offsetHeight + 8]);
     Object.assign($(".marks"), { width: W * marksRatio, height: H * marksRatio });
     root.dataset.tall = String(H > W * 1.1);
     root.dataset.low = String(H < 480);
+    // the tools: a row along the foot of a wide screen, a column under the compass, or two short ones
+    root.dataset.belt = (H < 480 && W > H * 0.9) || (H < (touch ? 690 : 560) && W >= 760 && (touch || W < 1120)) ? "beside" : W >= 1120 && !touch ? "row" : H >= 560 && W >= 600 ? "column" : "pairs";
+    keepClear = [".goal", ".radar", ".belt", ".caption"].map((q) => $(q)).map((e) => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetWidth + 8, e.offsetHeight + 8]);
   }
 
   /* ---- state ---- */
@@ -268,6 +274,7 @@ async function build(root, shell, lang) {
   let zone = -1;
   let zoneTimer = 0;
   const seen = new Set();
+  const bag = new Set(); // souvenirs found
   const look = { yaw: 0, pitch: 0.16, idle: 9 };
   const keys = new Set();
   const stick = { x: 0, y: 0, on: false };
@@ -293,7 +300,12 @@ async function build(root, shell, lang) {
         f = (i - 1) / 14;
         break;
       }
-      // nor should it end up inside a planter
+      // nor should it end up inside the gate
+      if (Math.abs(z - GATE) < 1.1 && (Math.abs(Math.abs(x) - 5.3) < 1.15 || Math.abs(x) > 8.5)) {
+        f = (i - 1) / 14;
+        break;
+      }
+      // or inside a planter
       if (i > 3 && world.planters.some(([px, pz]) => Math.abs(x - px) < 0.75 && Math.abs(z - pz) < 1.25)) {
         f = (i - 1) / 14;
         break;
@@ -616,6 +628,7 @@ async function build(root, shell, lang) {
   const flashC = new THREE.Color("#cfe6f2");
   const cues = { you, eye, storm: false, bell: () => sfx.bell(), cry: () => sfx.gulls() };
   let thunder = 0;
+  const hear = (what) => mode === "play" && flight < 0 && sfx[what]();
   const order = world.lamps.map((p) => ({ p, d: 0 }));
   // set: the hour to use at once, for the pictures that shiny things reflect
   function lightUp(dt, set) {
@@ -639,7 +652,7 @@ async function build(root, shell, lang) {
     key.color.lerpColors(keyN, keyD, hour);
     key.intensity = 1.7 + hour * 1.5;
     // one soft flash, never while someone reads, never with reduced motion
-    cues.storm = !calm.matches && mode !== "file" && !sight && $(".cases").hidden && $(".card").hidden;
+    cues.storm = !calm.matches && mode !== "file" && !sight && $(".cases").hidden && $(".card").hidden && $(".trove").hidden;
     coast.steam.mesh.visible = grade > 0;
     if (coast.step(dt, clock, cues)) thunder = clock + 1.7;
     if (thunder && clock > thunder) {
@@ -710,20 +723,22 @@ async function build(root, shell, lang) {
       // what is held up stands right under this light
       l.intensity = 10 * (1 - hour * 0.6) * smooth(17, 8, by[i][1]) * (1 - 0.72 * (by[i][0].item?.held ?? 0)) * (1 + inside);
     });
-    for (const f of world.moving) f(clock, { z: you.z, ringing: mode !== "title" && (hour > 0.4 || seen.size === 8) });
+    for (const f of world.moving) f(clock, { x: you.x, z: you.z, calm: calm.matches, hear, ringing: mode !== "title" && (hour > 0.4 || seen.size === 8) });
   }
 
   /* ---- on screen ---- */
   const radar = $(".radar").getContext("2d");
+  const FRAME = outline(83);
+  const BLIP = outline(1.7);
   const v = new THREE.Vector3();
   function hud(dt) {
     if (mode === "title") return;
-    near = mode === "play" ? spots.filter((s) => Math.hypot(s.pos.x - you.x, s.pos.z - you.z) < (s.kind === "phone" ? 3 : 2.4)).sort((a, b) => a.pos.distanceTo(hero.root.position) - b.pos.distanceTo(hero.root.position))[0] ?? null : null;
+    near = mode === "play" ? [...spots, ...finds.items.filter((i) => i.taken < 0)].filter((s) => Math.hypot(s.pos.x - you.x, s.pos.z - you.z) < (s.kind === "phone" ? 3 : 2.4)).sort((a, b) => a.pos.distanceTo(hero.root.position) - b.pos.distanceTo(hero.root.position))[0] ?? null : null;
     const act = $(".act");
     act.classList.toggle("show", Boolean(near) && !route.length);
     if (near && act.dataset.id !== near.id) {
       act.dataset.id = near.id;
-      act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "phone" ? w.answer : w.lookInside(nameOf(near));
+      act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "phone" ? w.answer : near.kind === "find" ? w.pickUp(w.finds[near.id].name) : w.lookInside(nameOf(near));
     }
     const p = $(".pin");
     v.copy(goal.look).setY(goal.kind === "phone" ? 3.5 : 4);
@@ -733,9 +748,12 @@ async function build(root, shell, lang) {
     p.style.opacity = show ? 1 : 0;
     if (show) {
       let px = ((v.x + 1) / 2) * W;
-      const py = ((1 - v.y) / 2) * H;
+      let py = ((1 - v.y) / 2) * H;
+      // under the goal, not over its words
+      const [gx, gy, gw, gh] = keepClear[0] ?? [0, 0, 0, 0];
+      if (px - 26 < gx + gw && px + 26 > gx && py + 40 > gy && py - 18 < gy + gh) py = gy + gh + 22;
       // step aside for the compass and the buttons under it
-      for (const [x, y, wide, high] of keepClear.slice(1, 5)) if (px + 26 > x && px - 26 < x + wide && py + 40 > y && py - 14 < y + high) px = x - 26;
+      for (const [x, y, wide, high] of keepClear.slice(1, 3)) if (px + 26 > x && px - 26 < x + wide && py + 40 > y && py - 14 < y + high) px = x - 26;
       p.style.transform = `translate(${px}px,${py}px)`;
     }
     p.lastElementChild.textContent = `${Math.round(far)} m`;
@@ -744,7 +762,7 @@ async function build(root, shell, lang) {
     g.clearRect(0, 0, 176, 176);
     g.save();
     g.beginPath();
-    g.arc(R, R, 84, 0, 7);
+    for (const [x, y] of FRAME) g.lineTo(R + x, R + y);
     g.clip();
     g.fillStyle = "rgba(8,22,24,.82)";
     g.fillRect(0, 0, 176, 176);
@@ -765,6 +783,14 @@ async function build(root, shell, lang) {
       g.arc(s.pos.x, s.pos.z, c || s === goal ? 1.9 : 1.2, 0, 7);
       g.fill();
     }
+    // souvenirs show up once you are close
+    g.fillStyle = "#58d6c0";
+    for (const i of finds.items) {
+      if (i.taken >= 0 || Math.abs(i.home.z - you.z) > 26) continue;
+      g.beginPath();
+      for (const [x, y] of BLIP) g.lineTo(i.home.x + x, i.home.z + y);
+      g.fill();
+    }
     g.translate(you.x, you.z);
     g.rotate(-you.yaw);
     g.fillStyle = "#ff6b57";
@@ -775,13 +801,17 @@ async function build(root, shell, lang) {
     g.lineTo(-2.3, -2.4);
     g.fill();
     g.restore();
-    g.strokeStyle = "rgba(246,231,196,.75)";
-    g.lineWidth = 3;
-    g.beginPath();
-    g.arc(R, R, 85, 0, 7);
-    g.stroke();
-    // the passage is off the street, so it has its own name
-    const here = you.x < -9.4 && Math.abs(you.z + 80) < 2 ? ZONES.length : ZONES.findIndex(([a, b]) => you.z <= a && you.z > b);
+    // a brass star round the map, with a bead in every corner
+    for (const [colour, wide] of [["#5a3d12", 9], ["#d9a13a", 5], ["#ffe3a0", 1.4]]) {
+      g.strokeStyle = colour;
+      g.lineWidth = wide;
+      g.beginPath();
+      for (const [x, y] of FRAME) g.lineTo(R + x, R + y);
+      g.closePath();
+      g.stroke();
+    }
+    // the passage is off the street and the souk has one pavement to itself, so they have their own names
+    const here = you.x < -9.4 && Math.abs(you.z + 80) < 2 ? ZONES.length : you.x < -5.2 && you.z < -129 && you.z > -148 ? ZONES.length + 1 : ZONES.findIndex(([a, b]) => you.z <= a && you.z > b);
     if (here >= 0 && here !== zone && flight < 0) {
       zone = here;
       zoneTimer = 5.2;
@@ -795,9 +825,12 @@ async function build(root, shell, lang) {
     $(".goal .what").textContent = goal.kind === "phone" ? w.goalPhone : nameOf(goal);
     $(".goal small").textContent = goal.kind === "phone" ? w.leadPhone : w.lead;
     $(".count").textContent = w.opened(seen.size);
+    const laid = ORDER.map((id) => seen.has(id));
+    $(".goal .tiles").innerHTML = starSVG(laid, ORDER.indexOf(goal.id));
+    world.progress(laid, bag.size);
   }
   function nameZone() {
-    const [name, about] = w.zones[zone] ?? w.passage;
+    const [name, about] = [...w.zones, w.passage, w.souk][zone];
     $(".place strong").textContent = name;
     $(".place span").textContent = about;
   }
@@ -806,14 +839,20 @@ async function build(root, shell, lang) {
     $(".front h1").textContent = copy[lang].heroTitle;
     $(".intro").textContent = copy[lang].heroIntro;
     $('.menu [data-do="start"]').textContent = w.start;
-    for (const b of shell.querySelectorAll('.menu [data-do="list"], .open-list')) b.textContent = w.list;
+    $('.menu [data-do="list"]').textContent = w.list;
+    for (const [name, key, full] of [["open-list", "board", w.list], ["bag", "bag", w.bag], ["torch", "torch", w.torch], ["sense", "sight", w.sight], ["snap", "card", w.card]]) {
+      const b = $(`.${name}`);
+      b.querySelector("span").textContent = b.title = w.belt[key];
+      b.title = full;
+      // the full name starts with the word on the button
+      b.setAttribute("aria-label", full.toLowerCase().includes(w.belt[key].toLowerCase()) ? full : `${w.belt[key]}: ${full}`);
+    }
     $(".keys").innerHTML = w.keys;
     $(".run").textContent = w.run;
-    $(".torch span").textContent = w.torch;
-    $(".sense span").textContent = w.sight;
-    $(".snap span").textContent = w.card;
     $(".caption").textContent = sight ? w.sightNote : "";
     $(".card").setAttribute("aria-label", w.cardTitle);
+    $(".trove").setAttribute("aria-label", w.bag);
+    tellFind();
     $(".hint").textContent = w.slow;
     $(".file").setAttribute("aria-label", w.panel);
     $(".cases").setAttribute("aria-label", w.list);
@@ -900,6 +939,8 @@ async function build(root, shell, lang) {
     $(".file .in").innerHTML = `${card}<div class="row"><button type="button" data-do="close">${w.back}</button>${next}</div>`;
   }
   function open(s) {
+    if (s.kind === "find") return pick(s);
+    finds.stow();
     land();
     current = s;
     route = [];
@@ -949,10 +990,10 @@ async function build(root, shell, lang) {
       current = null;
       mode = "play";
       root.dataset.mode = "play";
-      const along = s.kind === "phone" ? 0 : 3.4;
+      const along = s.kind === "phone" ? 0 : s.id === "lantern" ? 0.6 : 3.4;
       you.x = s.pos.x + (s.kind === "phone" ? 0.6 : 0);
       you.z = s.pos.z + (s.kind === "phone" ? 5 : along);
-      if (s.kind !== "phone") you.x = Math.sign(s.pos.x) * 7.2;
+      if (s.kind !== "phone") you.x = Math.sign(s.pos.x) * 7.4;
       you.yaw = Math.PI;
       you.speed = 0;
       kitty.x = you.x - Math.sign(you.x) * 0.8;
@@ -1030,7 +1071,7 @@ async function build(root, shell, lang) {
 
   /* ---- a postcard of this very view ---- */
   function takeCard() {
-    if (mode === "title" || !$(".cases").hidden) return;
+    if (mode === "title" || !$(".cases").hidden || !$(".trove").hidden) return;
     draw();
     const src = postcard(renderer.domElement, { title: hour > 0.5 ? w.cardDawn : w.cardNight, line: w.cardLine });
     keys.clear();
@@ -1041,16 +1082,53 @@ async function build(root, shell, lang) {
   function fillCard(src) {
     $(".card .in").innerHTML = `<h2 tabindex="-1">${w.cardTitle}</h2><img src="${src}" alt="${esc(w.cardAlt)}" width="1600" height="1130"><div class="row"><a class="hot" download="ballouch-files-casablanca.jpg" href="${src}">${w.cardSave}</a><button type="button" data-do="cardClose">${w.back}</button></div>`;
   }
-  function showCard(on) {
-    const c = $(".card");
+  function showCard(on, c = $(".card")) {
     if (c.hidden === !on) return;
     c.hidden = !on;
     for (const el of shell.children) if (el !== c) el.inert = on;
     if (on) c.querySelector("h2").focus({ preventScroll: true });
     else {
-      $(".card .in").innerHTML = "";
+      c.querySelector(".in").innerHTML = "";
       renderer.domElement.focus({ preventScroll: true });
     }
+  }
+
+  /* ---- souvenirs ---- */
+  function pick(s) {
+    if (s.taken >= 0) return;
+    finds.stow();
+    finds.take(s);
+    bag.add(s.id);
+    route = [];
+    sfx.find();
+    lead();
+    tellFind();
+  }
+  // the words beside the thing in your hand
+  function tellFind() {
+    const s = finds.held();
+    const f = s && w.finds[s.id];
+    root.classList.toggle("holding", Boolean(s));
+    $(".found").innerHTML = s ? `<b>${esc(f.name)}</b><i lang="ar" dir="rtl">${f.arabic}</i><span>${esc(f.line)}</span><small>${w.bagCount(bag.size)}</small>` : "";
+  }
+  function fillBag() {
+    $(".trove .in").innerHTML = `<header><h2 tabindex="-1">${w.bag}</h2><button type="button" data-do="bag">${w.bagClose}</button></header><p>${w.bagCount(bag.size)}</p><ul>${finds.items
+      .map(({ id }) => {
+        const f = w.finds[id];
+        return bag.has(id)
+          ? `<li class="got"><i>${FINDS[id]}</i><b>${esc(f.name)}</b><em lang="ar" dir="rtl">${f.arabic}</em><span>${esc(f.line)}</span></li>`
+          : `<li><i>${FINDS[id]}</i><b>${esc(f.where)}</b><button type="button" data-find="${id}" aria-label="${esc(`${w.guide}: ${f.where}`)}">${w.guide}</button></li>`;
+      })
+      .join("")}</ul>`;
+  }
+  function showBag(on) {
+    if (on && (mode === "title" || !$(".cases").hidden)) return;
+    if (on) {
+      keys.clear();
+      sfx.paper();
+      fillBag();
+    }
+    showCard(on, $(".trove"));
   }
   /* ---- the evidence board ---- */
   let thread = null;
@@ -1105,6 +1183,11 @@ async function build(root, shell, lang) {
       begin();
       return travel(spots.find((s) => s.id === b.dataset.go));
     }
+    if (b.dataset.find) {
+      showBag(false);
+      const s = finds.items.find((i) => i.id === b.dataset.find);
+      return Math.sqrt((s.pos.x - you.x) ** 2 + (s.pos.z - you.z) ** 2) > 40 ? travel(s) : walkTo(s);
+    }
     if (b.dataset.tool) {
       // from a case file to the board, or along the board
       const tool = b.dataset.tool.split("/").find(isShared);
@@ -1112,12 +1195,13 @@ async function build(root, shell, lang) {
       sfx.clunk();
       return trace(thread === tool ? null : tool);
     }
-    ({ start: begin, sight: () => setSight(), torch: () => setTorch(), card: takeCard, cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
+    ({ start: begin, sight: () => setSight(), torch: () => setTorch(), card: takeCard, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
   });
   function keydown(e) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (flight >= 0) land();
     if (!$(".card").hidden) return k === "Escape" ? showCard(false) : undefined;
+    if (!$(".trove").hidden) return k === "Escape" || k === "b" ? showBag(false) : undefined;
     if (k === "Escape") {
       if (!$(".cases").hidden) return list(false);
       return close();
@@ -1128,6 +1212,7 @@ async function build(root, shell, lang) {
       return;
     }
     if (k === "l" && mode === "play") return list(true);
+    if (k === "b" && mode === "play") return showBag(true);
     if (k === "f" && mode === "play") return setTorch();
     if (k === "v" && mode === "play") return setSight();
     if (k === "p" && mode === "play") return takeCard();
@@ -1225,6 +1310,8 @@ async function build(root, shell, lang) {
     handle(dt);
     shoot(dt);
     lightUp(dt);
+    finds.update(dt, clock, eye, cam, calm.matches, cam.aspect < 0.9 ? [0, 0.12] : [cam.aspect > 2.2 ? -0.95 : -0.72, -0.02]);
+    if (root.classList.contains("holding") !== Boolean(finds.held())) tellFind();
     sense(dt);
     hud(dt);
     if (sfx.on) sfx.music({ hour, open: current?.door?.open ?? 0 });
@@ -1247,7 +1334,7 @@ async function build(root, shell, lang) {
   }
   // one more picture of the street for shiny things to reflect
   const views = [[-12, 0], [-68, 0], [-122, 0], [-206, 1]];
-  const unseen = [...hidden, hero.root, puss.root, coast.tram.root].filter(Boolean);
+  const unseen = [...hidden, ...finds.items.flatMap((i) => [i.g, i.mark]), hero.root, puss.root, coast.tram.root].filter(Boolean);
   function reflect() {
     const [z, h] = views.shift();
     const at = { x: you.x, z: you.z, hour };
@@ -1302,6 +1389,8 @@ async function build(root, shell, lang) {
   });
   layout();
   root.dataset.mode = "title";
+  root.style.setProperty("--star", `polygon(${OUTLINE})`);
+  TILES.slice(0, 4).forEach((c, i) => root.style.setProperty(`--tile-${i}`, c));
   label();
   shoot(0.016, true);
   step(0.016);
@@ -1339,6 +1428,7 @@ async function build(root, shell, lang) {
       holdText();
       if (!$(".cases").hidden) fillList();
       if (!$(".card").hidden) fillCard($(".card img").src);
+      if (!$(".trove").hidden) fillBag();
     },
   };
 }

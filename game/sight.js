@@ -2,8 +2,8 @@
 // Nothing is being recognised here. The city already knows what it is made of; this only draws it.
 import * as THREE from "three";
 
-export const KINDS = ["person", "cat", "car", "taxi", "tram", "moped", "palm", "lamp", "cart", "fountain", "case"];
-const COLOUR = { person: "#ff9a76", cat: "#b7f28a", car: "#ffd257", taxi: "#ffd257", tram: "#ffd257", moped: "#ffd257", palm: "#6fe0a8", lamp: "#7fd4e8", cart: "#7fd4e8", fountain: "#7fd4e8", case: "#fff2cf" };
+export const KINDS = ["person", "cat", "car", "taxi", "tram", "moped", "palm", "lamp", "cart", "fountain", "stall", "tea", "gate", "flag", "case"];
+const COLOUR = { person: "#ff9a76", cat: "#b7f28a", car: "#ffd257", taxi: "#ffd257", tram: "#ffd257", moped: "#ffd257", palm: "#6fe0a8", lamp: "#7fd4e8", cart: "#7fd4e8", fountain: "#7fd4e8", stall: "#7fd4e8", tea: "#7fd4e8", gate: "#7fd4e8", flag: "#ff9a76", case: "#fff2cf" };
 const v = new THREE.Vector3();
 
 // one thing on the screen: its box in pixels, or null when it is out of sight

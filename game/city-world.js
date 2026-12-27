@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { Batch, BOX, PLANE, CYL, mat4, rand, textures, lettering, paint, weather } from "./city-kit.js";
 import { makeRooms, ROOM } from "./city-rooms.js";
 import { BUSH, makeLife, starLight } from "./city-life.js";
+import { makeFlags, makeGate } from "./city-gate.js";
+import { makeSouk } from "./city-souk.js";
 import { THINGS, label } from "./city-things.js";
 import { entrance } from "./city-offices.js";
 
@@ -109,6 +111,7 @@ export function buildWorld(scene, texts) {
     zellige: std({ map: tex.zellige, roughness: 0.28 }),
     metal: std({ roughness: 0.42, metalness: 0.75 }),
     wood: std({ roughness: 0.55 }),
+    glaze: std({ roughness: 0.2, side: THREE.DoubleSide }),
     panes: rooms.material,
     leaf: clearNear(std({ roughness: 0.6, side: THREE.DoubleSide })),
     cloth: rooms.sway(std({ roughness: 0.95, side: THREE.DoubleSide })),
@@ -247,7 +250,7 @@ export function buildWorld(scene, texts) {
         }
         for (let k = 0; k <= bw / 0.16; k++) H.box("metal", x - bw / 2 + k * 0.16, y, 0.95, 0.022, 0.94, 0.022, iron);
       },
-      door(x, dw = 1.7, dh = 2.7, { lit = true, c = "#5c3018", real = false } = {}) {
+      door(x, dw = 1.7, dh = 2.7, { lit = true, c = "#5c3018", real = false, lamp: [lx, ly] = [0, 1.15] } = {}) {
         const T = o.trim ?? CREAM;
         H.box("smooth", x, 0, 0.1, dw + 0.7, dh + 1.05, 0.22, T);
         for (const s of real ? [] : [-1, 1]) {
@@ -258,7 +261,7 @@ export function buildWorld(scene, texts) {
         H.pane(lit ? ROOM.hall : ROOM.dark, x, dh + 0.1, 0.235, dw, 0.62);
         H.box("smooth", x, 0, 0.35, dw + 0.9, 0.12, 0.6, "#9b978a");
         if (lit) {
-          H.box("glow", x, dh + 1.15, 0.45, 0.24, 0.3, 0.24, "#ffd48a");
+          H.box("glow", x + lx, dh + ly, 0.45, 0.24, 0.3, 0.24, "#ffd48a");
           H.wallPool(x, dh, 4.4, 4.6, "#ffc06a", 0.3, 0.24);
           H.floor(x, 1.7, 4.4, 3.6, "#ffc06a", 0.4);
         }
@@ -537,7 +540,7 @@ export function buildWorld(scene, texts) {
     H.box("plaster", 13, H.top + 0.2, -1.2, 26, 1.1, 0.4, "#e2d8bb");
   } });
   house({ side: -1, z: -128, w: 20, floors: 4, tone: "#d8cbb4", trim: "#f3ecdc", shutters: "#235a72", seed: 23, lit: 0.36, deco: true, frieze: true, balconies: (f, c) => (f + c) % 3 === 0, build(H) {
-    shop(H, 4.2, 5.4, { sign: "POISSONS", colour: "#9fe3e8" });
+    shop(H, 4.2, 5.4, { sign: "TAPIS", arabic: "زرابي", colour: "#ffd48a" });
     shop(H, 10.6, 5, { open: true, sign: "THÉ", arabic: "أتاي", colour: "#b6ec9c" });
     H.door(16.4);
   } });
@@ -638,8 +641,9 @@ export function buildWorld(scene, texts) {
       H.box("metal", 15.4 + i * 2, H.top + 0.9, -3.1, 0.08, 1.4, 0.08, "#9aa59a");
     }
     H.box("smooth", 8, 3.5, 0.2, 7, 0.95, 0.24, "#13201d");
+    H.box("metal", 6.38, 2.5, 0.28, 0.08, 0.08, 0.2, "#2a3331");
     H.sign(texts.lab, 8, 3.98, 0.36, 0.66, { name: "lab", space: 8, colour: "#e2ffd8" });
-    H.door(8, 1.9, 2.5, { real: true });
+    H.door(8, 1.9, 2.5, { real: true, lamp: [-1.62, -0.25] }); // beside the door, clear of the sign
     doorSpot(H, "lab", 8, { kind: "study", w: 1.9, h: 2.42, c: "#24504a" });
     H.box("metal", 17.6, 0, 0.6, 3.4, 2.1, 1, "#3d4a47");
     for (let i = 0; i < 6; i++) H.box("glow", 16.4 + i * 0.48, 0.6, 1.12, 0.3, 1.1, 0.04, i < 5 ? "#3fae5a" : "#123a22");
@@ -907,7 +911,7 @@ export function buildWorld(scene, texts) {
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, transparent: true });
     const wall = new THREE.Mesh(PLANE, mat);
     wall.scale.set(10.6, 11.4, 1);
-    wall.position.set(-15, 7.6, -148.06);
+    wall.position.set(-17, 7.6, -148.06);
     wall.rotation.y = Math.PI;
     wall.receiveShadow = true;
     root.add(wall);
@@ -918,7 +922,7 @@ export function buildWorld(scene, texts) {
     };
     letter(texts.mural);
     named.push(["mural", letter]);
-    pool(mat4(-15, 8.4, -148.12, 15, 15, 1, 0, Math.PI, 0), "#ffd29a", 0.34);
+    pool(mat4(-17, 8.4, -148.12, 15, 15, 1, 0, Math.PI, 0), "#ffd29a", 0.34);
     // the lab: windows and a climbing plant
     const q = rand(404);
     for (const y of [1.3, 5.2])
@@ -1011,6 +1015,10 @@ export function buildWorld(scene, texts) {
   }
 
   const stars = makeLife({ root, batch, pool, floorPool, block, moving, things });
+  const starry = (m, colour, k) => stars.push([m, new THREE.Color(colour).multiplyScalar(k)]);
+  const finds = makeSouk({ root, batch, pool, floorPool, block, moving, things, starry });
+  const gate = makeGate({ root, batch, pool, floorPool, block, things, neons });
+  makeFlags({ root, batch, moving, things });
   for (const [m, c] of stars) pools.add("star", PLANE, m, c, null);
 
   batch.build(M, root);
@@ -1032,6 +1040,7 @@ export function buildWorld(scene, texts) {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  gate.glow.material.map = poolMat.map;
   const starMat = poolMat.clone();
   starMat.map = starLight();
   starMat.color = poolMat.color; // one dimmer for both
@@ -1039,5 +1048,5 @@ export function buildWorld(scene, texts) {
 
   const reletter = (next) => named.forEach(([name, letter]) => letter(next[name]));
 
-  return { root, M, tex, rooms, reletter, lamps: lamps.map((l) => l.head), spots, things, planters, colliders, moving, neons, poolMat, cones: coneMesh, coneMat, beamMat };
+  return { root, M, tex, finds, progress: gate.progress, rooms, reletter, lamps: lamps.map((l) => l.head), spots, things, planters, colliders, moving, neons, poolMat, cones: coneMesh, coneMat, beamMat };
 }

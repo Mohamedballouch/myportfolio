@@ -178,6 +178,33 @@ test("the machine view names what is in sight, in both languages, and says that 
   });
 });
 
+test("eight souvenirs wait in the street, each with a drawing and its name in both languages", async () => {
+  const { FINDS } = await import("../game/icons.js");
+  const souk = readFileSync(new URL("../game/city-souk.js", import.meta.url), "utf8");
+  const names = Object.keys(FINDS);
+  assert.equal(names.length, 8);
+  for (const id of names) assert.ok(souk.includes(`id: "${id}"`), id);
+  for (const lang of languages) {
+    assert.deepEqual(Object.keys(words[lang].finds).sort(), [...names].sort());
+    for (const [id, f] of Object.entries(words[lang].finds)) {
+      assert.match(f.arabic, /^[\u0600-\u06ff ]+$/, id);
+      assert.equal(f.arabic, words.en.finds[id].arabic);
+    }
+    for (let n = 0; n <= 8; n++) assert.ok(!/undefined/.test(words[lang].bagCount(n)));
+  }
+});
+
+test("the star has one piece of tile for each case, and lays only the opened ones", async () => {
+  const { TILES, OUTLINE, piece, starSVG } = await import("../game/star.js");
+  assert.equal(TILES.length, projects.length);
+  assert.equal(OUTLINE.split(",").length, 16);
+  for (let i = 0; i < 8; i++) for (const [x, y] of piece(i)) assert.ok(x * x + y * y <= 1.0001);
+  const half = starSVG(TILES.map((_, i) => i < 3), 3);
+  assert.equal(half.match(/ laid"/g).length, 3);
+  assert.equal(half.match(/ next"/g).length, 1);
+  assert.ok(!/NaN|undefined/.test(half));
+});
+
 test("three.js is the only runtime dependency, pinned", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   assert.deepEqual(pkg.dependencies, { three: "0.170.0" });

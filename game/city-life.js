@@ -86,34 +86,38 @@ export const starLight = () =>
     g.fillRect(0, 0, 256, 256);
   }, { repeat: false });
 
+// a wall with a horseshoe arch in it
+export const arch = (w, h, open, tall) => {
+  const s = new THREE.Shape().moveTo(-w / 2, 0).lineTo(w / 2, 0).lineTo(w / 2, h).lineTo(-w / 2, h).lineTo(-w / 2, 0);
+  const R = open / 2;
+  const cy = tall - R;
+  const p = new THREE.Path().moveTo(-R * 0.86, 0).lineTo(-R * 0.86, cy - R * 0.5).absarc(0, cy, R, Math.PI + 0.53, -0.53, true).lineTo(R * 0.86, 0).lineTo(-R * 0.86, 0);
+  s.holes.push(p);
+  return s;
+};
+
+/* ---- a pierced brass lantern: without a colour it comes without its light ---- */
+export const lanterns = (batch) => (x, y, z, s, colour, chain = 0.6) => {
+  batch.add("metal", CYL, mat4(x, y + s + chain / 2, z, 0.008, chain, 0.008), "#2a2118");
+  batch.add("metal", new THREE.ConeGeometry(0.62, 0.7, 8), mat4(x, y + s * 0.78, z, s, s, s), "#b98a3c");
+  batch.add("metal", new THREE.SphereGeometry(0.12, 8, 6), mat4(x, y + s * 1.18, z, s, s, s), "#b98a3c");
+  if (colour) batch.add("glow", new THREE.CylinderGeometry(0.56, 0.4, 0.74, 8), mat4(x, y + s * 0.06, z, s, s, s), colour);
+  for (let k = 0; k < 8; k++) {
+    const a = ((k + 0.5) / 8) * 6.283;
+    batch.add("metal", BOX, mat4(x + Math.sin(a) * 0.5 * s, y + s * 0.06, z + Math.cos(a) * 0.5 * s, 0.06 * s, 0.78 * s, 0.05 * s, -0.2 * Math.cos(a), 0, 0.2 * Math.sin(a)), "#8d6628");
+  }
+  for (const [yy, rr] of [[0.44, 0.59], [-0.32, 0.43], [0.08, 0.53]]) batch.add("metal", new THREE.CylinderGeometry(rr, rr, 0.05, 8), mat4(x, y + yy * s, z, s, s, s), "#b98a3c");
+  batch.add("metal", new THREE.ConeGeometry(0.4, 0.34, 8), mat4(x, y - s * 0.5, z, s, s, s, Math.PI), "#b98a3c");
+};
+
 export function makeLife({ root, batch, pool, floorPool, block, moving, things }) {
   const r = rand(2024);
   const stars = [];
   const starry = (m, colour, k) => stars.push([m, new THREE.Color(colour).multiplyScalar(k)]);
 
-  /* ---- a pierced brass lantern ---- */
-  const lantern = (x, y, z, s, colour, chain = 0.6) => {
-    batch.add("metal", CYL, mat4(x, y + s + chain / 2, z, 0.008, chain, 0.008), "#2a2118");
-    batch.add("metal", new THREE.ConeGeometry(0.62, 0.7, 8), mat4(x, y + s * 0.78, z, s, s, s), "#b98a3c");
-    batch.add("metal", new THREE.SphereGeometry(0.12, 8, 6), mat4(x, y + s * 1.18, z, s, s, s), "#b98a3c");
-    batch.add("glow", new THREE.CylinderGeometry(0.56, 0.4, 0.74, 8), mat4(x, y + s * 0.06, z, s, s, s), colour);
-    for (let k = 0; k < 8; k++) {
-      const a = ((k + 0.5) / 8) * 6.283;
-      batch.add("metal", BOX, mat4(x + Math.sin(a) * 0.5 * s, y + s * 0.06, z + Math.cos(a) * 0.5 * s, 0.06 * s, 0.78 * s, 0.05 * s, -0.2 * Math.cos(a), 0, 0.2 * Math.sin(a)), "#8d6628");
-    }
-    for (const [yy, rr] of [[0.44, 0.59], [-0.32, 0.43], [0.08, 0.53]]) batch.add("metal", new THREE.CylinderGeometry(rr, rr, 0.05, 8), mat4(x, y + yy * s, z, s, s, s), "#b98a3c");
-    batch.add("metal", new THREE.ConeGeometry(0.4, 0.34, 8), mat4(x, y - s * 0.5, z, s, s, s, Math.PI), "#b98a3c");
-  };
+  const lantern = lanterns(batch);
 
   /* ---- a gate with a horseshoe arch, facing the street, and what is behind it ---- */
-  const arch = (w, h, open, tall) => {
-    const s = new THREE.Shape().moveTo(-w / 2, 0).lineTo(w / 2, 0).lineTo(w / 2, h).lineTo(-w / 2, h).lineTo(-w / 2, 0);
-    const R = open / 2;
-    const cy = tall - R;
-    const p = new THREE.Path().moveTo(-R * 0.86, 0).lineTo(-R * 0.86, cy - R * 0.5).absarc(0, cy, R, Math.PI + 0.53, -0.53, true).lineTo(R * 0.86, 0).lineTo(-R * 0.86, 0);
-    s.holes.push(p);
-    return s;
-  };
   const gate = (side, z0, w, { wall = "#e9e2d2", open = w - 0.9, tall = 4, h = 6.2 }) => {
     // local X along the street, Z out of the wall
     const at = (m) => m.premultiply(new THREE.Matrix4().makeRotationY(side < 0 ? Math.PI / 2 : -Math.PI / 2).setPosition(side * 9.35, KERB, z0));

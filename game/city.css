@@ -31,7 +31,7 @@
 .city .front,
 .city .goal,
 .city .radar,
-.city .open-list,
+.city .belt,
 .city .place,
 .city .pin,
 .city .act,
@@ -64,6 +64,9 @@
 }
 .city.slow .hint {
   display: block;
+}
+.city.slow[data-belt="row"]:not([data-mode="title"]) .hint {
+  bottom: 102px;
 }
 .city .front {
   left: max(20px, 6vw);
@@ -111,9 +114,9 @@
 .city button:hover {
   filter: brightness(1.12);
 }
-.city[data-mode="title"] :is(.goal, .radar, .open-list, .torch, .sense, .snap, .marks, .caption, .place, .pin, .act, .stick, .run),
+.city[data-mode="title"] :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run),
 .city:not([data-mode="title"]) .front,
-.city[data-mode="file"] :is(.goal, .radar, .open-list, .torch, .sense, .snap, .marks, .caption, .place, .pin, .act, .stick, .run) {
+.city[data-mode="file"] :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -175,80 +178,434 @@
   top: 18px;
   text-shadow: 0 1px 10px rgba(4, 12, 12, 0.9);
 }
-.city .goal button {
+.city .goal {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 14px;
+}
+/* the star: one piece of tile is laid for every case you open */
+.city .goal .tiles {
+  grid-row: 1 / 3;
+  width: 82px;
+  height: 82px;
+  filter: drop-shadow(0 3px 8px rgba(4, 12, 12, 0.7));
+}
+.city .star {
   display: block;
+  width: 100%;
+  height: 100%;
+}
+.city .star .bed {
+  fill: #d9a13a;
+}
+.city .star .bit {
+  fill: #14292a;
+  transition: fill 0.6s;
+}
+.city .star .heart {
+  fill: #14292a;
+}
+.city .star .laid {
+  fill: var(--c);
+}
+.city .star:not(:has(.bit:not(.laid))) .heart {
+  fill: #fff3cf;
+}
+.city .star .next {
+  fill: #6f5520;
+  animation: city-next 1.8s ease-in-out infinite alternate;
+}
+@keyframes city-next {
+  to {
+    fill: #ffe08a;
+  }
+}
+.city .goal button {
+  align-self: end;
   text-align: left;
   background: none;
-  padding: 0 0 0 16px;
-  border-left: 5px solid #ffd21f;
+  padding: 0;
   font: 400 clamp(27px, 2.6vw, 38px) / 1 "League Gothic", Impact, sans-serif;
   letter-spacing: 0.01em;
   text-shadow: inherit;
 }
 .city .goal small {
   display: block;
+  margin-top: 2px;
   font: 500 15px/1.4 "Archivo", sans-serif;
   letter-spacing: 0;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .city .count {
-  margin: 8px 0 0 21px;
+  align-self: start;
+  margin: 2px 0 0;
   font-size: 15px;
 }
 .city .radar {
   right: max(16px, 2.4vw);
-  top: 18px;
-  width: 140px;
-  height: 140px;
+  top: 14px;
+  width: 150px;
+  height: 150px;
+  filter: drop-shadow(0 4px 10px rgba(4, 12, 12, 0.6));
 }
-.city .open-list {
-  right: max(16px, 2.4vw);
-  top: 168px;
-  width: 140px;
-  min-height: 44px;
-  background: rgba(8, 22, 24, 0.82);
-  font-weight: 600;
-  line-height: 1.15;
+
+/* the belt: five tools, each on its own tile */
+.city .belt {
+  display: grid;
+  gap: 6px;
+  right: calc(max(16px, 2.4vw) + 41px);
+  top: 170px;
 }
-/* three more ways to look at the street */
-.city .torch,
-.city .sense,
-.city .snap {
+.city .belt button {
+  --tile: #2f6fb5;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  width: 68px;
+  min-height: 66px;
+  padding: 0;
+  background: none;
+}
+.city .belt .bag {
+  --tile: #b9462c;
+}
+.city .belt .torch {
+  --tile: #a8761a;
+}
+.city .belt .sense {
+  --tile: #1f7a55;
+}
+.city .belt .snap {
+  --tile: #2a5b96;
+}
+.city .belt i {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  background: #f0c465;
+  clip-path: var(--star);
+}
+.city .belt i::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 45px;
+  height: 45px;
+  background: var(--tile);
+  clip-path: var(--star);
+}
+.city .belt svg {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
+  width: 23px;
+  height: 23px;
+  color: #fff6e2;
+}
+.city .belt span {
+  font: 600 13px/1.15 "Archivo", sans-serif;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #04100f, 0 1px 6px #04100f, 0 0 12px #04100f;
+}
+.city .belt kbd {
   position: absolute;
+  right: 5px;
+  top: -2px;
+  min-width: 19px;
+  height: 19px;
+  background: #0b1817;
+  color: #ffe3a0;
+  border-radius: 50%;
+  font: 700 12px/19px "Archivo", sans-serif;
+  text-align: center;
+}
+.city .belt button:hover i,
+.city .belt button:focus-visible i {
+  transform: rotate(22.5deg) scale(1.1);
+}
+.city .belt i {
+  transition: transform 0.25s;
+}
+.city .belt button:hover svg,
+.city .belt button:focus-visible svg {
+  transform: rotate(-22.5deg);
+}
+.city .belt [aria-pressed="true"] {
+  --tile: #fff0c4;
+}
+.city .belt [aria-pressed="true"] svg {
+  color: #14292a;
+}
+.city .belt [aria-pressed="true"] i {
+  background: #ffd21f;
+}
+.city[data-belt="row"] .belt {
+  grid-auto-flow: column;
   right: max(16px, 2.4vw);
-  top: 220px;
-  width: 140px;
-  min-height: 44px;
-  padding: 4px 5px;
-  background: rgba(8, 22, 24, 0.82);
-  font-weight: 600;
+  top: auto;
+  bottom: 18px;
+}
+.city[data-belt="pairs"] .belt {
+  grid-template-columns: 58px 58px;
+  gap: 4px;
+  right: 8px;
+  top: 116px;
+}
+.city[data-belt="pairs"] .belt button {
+  width: 58px;
+  min-height: 58px;
+}
+.city[data-belt="pairs"] .belt :is(i, i::before) {
+  width: 42px;
+  height: 42px;
+}
+.city[data-belt="pairs"] .belt i::before {
+  width: 38px;
+  height: 38px;
+}
+.city:is([data-belt="pairs"], [data-belt="beside"]) .belt svg {
+  width: 20px;
+  height: 20px;
+}
+.city[data-belt="beside"] .belt {
+  grid-template-columns: repeat(3, 62px);
+  gap: 2px;
+  right: calc(max(16px, 2.4vw) + 126px);
+  top: 12px;
+}
+.city[data-belt="beside"] .belt button {
+  width: 62px;
+  min-height: 60px;
+}
+.city[data-belt="beside"] .belt i {
+  width: 42px;
+  height: 42px;
+}
+.city[data-belt="beside"] .belt i::before {
+  width: 38px;
+  height: 38px;
+}
+.city[data-belt="beside"] .radar {
+  width: 120px;
+  height: 120px;
+}
+
+/* a strip of tilework, wherever something begins */
+.city {
+  --band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230d6e74' d='M0 0h24v24H0z'/%3E%3Cpath fill='%23f3e6cf' d='m12 1 3.2 3.2h4.6v4.6L23 12l-3.2 3.2v4.6h-4.6L12 23l-3.2-3.2H4.2v-4.6L1 12l3.2-3.2V4.2h4.6z'/%3E%3Cpath fill='%23cf4630' d='m12 6 1.8 1.8h2.5v2.5L18 12l-1.7 1.7v2.5h-2.5L12 18l-1.8-1.8H7.7v-2.5L6 12l1.7-1.7V7.8h2.5z'/%3E%3Ccircle cx='12' cy='12' r='2.3' fill='%23f0c04a'/%3E%3C/svg%3E") 0 0 / auto 100% repeat-x;
+}
+.city h1::after,
+.city .place::before {
+  content: "";
+  display: block;
+  width: 168px;
+  height: 14px;
+  background: var(--band);
+}
+.city h1::after {
+  width: min(336px, 80%);
+  height: 24px;
+  margin-top: max(12px, 0.14em);
+}
+/* a short laptop window */
+@media (max-height: 700px) and (min-width: 701px) {
+  .city h1 {
+    font-size: clamp(60px, min(11.4vw, 15.5vh), 164px);
+  }
+  .city .front {
+    bottom: 4vh;
+  }
+  .city h1::after {
+    height: 18px;
+  }
+}
+@media (max-width: 700px) {
+  .city h1::after {
+    height: 18px;
+  }
+}
+.city .place::before {
+  margin-bottom: 8px;
+}
+.city .file .in::before {
+  content: "";
+  display: block;
+  height: 16px;
+  margin: -26px -28px 18px;
+  background: var(--band);
+}
+.city .cases header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -12px;
+  height: 12px;
+  background: var(--band);
+}
+
+/* a souvenir in the hand: what it is */
+.city .found {
+  position: absolute;
+  left: max(16px, 2.4vw);
+  bottom: 26px;
+  width: min(430px, 44%);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: 14px;
+  pointer-events: none;
+  text-shadow: 0 1px 10px #04100f, 0 0 4px #04100f;
+}
+.city .found::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -90px -80px -60px -80px;
+  background: radial-gradient(closest-side, rgba(5, 15, 15, 0.86), rgba(5, 15, 15, 0));
+}
+.city .found:empty,
+.city.holding :is(.place, .caption) {
+  display: none;
+}
+/* two short columns of tools reach down to the words, so they step aside while you look */
+.city.holding[data-belt="pairs"] .belt {
+  visibility: hidden;
+}
+/* a little night behind the goal, so it reads over lanterns and tile */
+.city .goal::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -40px -60px -46px -60px;
+  background: radial-gradient(closest-side, rgba(5, 15, 15, 0.72), rgba(5, 15, 15, 0));
+}
+.city .found b {
+  font: 400 clamp(38px, 4vw, 56px) / 1 "League Gothic", Impact, sans-serif;
+}
+.city .found i {
+  justify-self: start;
+  font: 600 28px/1.2 "Reem Kufi", sans-serif;
+  color: #ffd76a;
+}
+.city .found :is(span, small) {
+  grid-column: 1 / -1;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.city .found small {
+  margin-top: 6px;
   font-size: 14px;
-  line-height: 1.15;
+  color: #a9e6da;
 }
-.city .sense {
-  top: 272px;
+
+/* the bag */
+.city .trove {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: auto;
+  background: #0a1f22;
 }
-.city .snap {
-  top: 324px;
+.city .trove[hidden] {
+  display: none;
 }
-.city :is(.torch, .sense, .snap) kbd {
-  display: inline-block;
-  margin-left: 5px;
-  padding: 0 5px;
-  background: rgba(248, 236, 202, 0.16);
-  font: 600 13px/1.4 "Archivo", sans-serif;
+.city .trove .in {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 22px clamp(18px, 3vw, 40px) 34px;
 }
-.city .sense[aria-pressed="true"] {
-  background: #7fe3d0;
-  color: #0b1513;
+.city .trove header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 24px;
+  background: linear-gradient(#0000, #0000), var(--band);
+  background-size: auto, auto 14px;
+  background-position: 0 0, 0 100%;
 }
-.city .torch[aria-pressed="true"] {
-  background: #ffe6a8;
-  color: #0b1513;
+.city .trove h2 {
+  margin: 0;
+  font: 400 44px/1 "League Gothic", Impact, sans-serif;
+  outline: 0;
 }
-.city :is(.torch, .sense)[aria-pressed="true"] kbd {
-  background: rgba(11, 21, 19, 0.16);
+.city .trove header button {
+  min-height: 46px;
+  padding: 4px 18px;
+  background: var(--red);
+  color: #fff6e2;
+  font-weight: 600;
+}
+.city .trove p {
+  margin: 14px 0 0;
+}
+.city .trove ul {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(218px, 1fr));
+  gap: 26px 22px;
+}
+.city .trove li {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  grid-auto-rows: min-content;
+  column-gap: 12px;
+  align-items: center;
+}
+.city .trove li > i {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  background: #1c3537;
+  clip-path: var(--star);
+}
+.city .trove li svg {
+  width: 38px;
+  height: 38px;
+  color: #fff6e2;
+}
+.city .trove li:not(.got) svg {
+  filter: brightness(0);
+  opacity: 0.5;
+}
+.city .trove .got > i {
+  background: #14585c;
+}
+.city .trove li b {
+  align-self: end;
+  font: 400 27px/1.02 "League Gothic", Impact, sans-serif;
+}
+.city .trove li:not(.got) b {
+  font: 600 15px/1.3 "Archivo", sans-serif;
+}
+.city .trove em {
+  align-self: start;
+  font: 600 20px/1.3 "Reem Kufi", sans-serif;
+  color: #ffd76a;
+  justify-self: start;
+}
+.city .trove li span {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.42;
+}
+.city .trove li button {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .city .marks {
   position: absolute;
@@ -273,7 +630,7 @@
 }
 
 /* the camera comes in from the dark */
-.city.arrive :is(.goal, .radar, .open-list, .torch, .sense, .snap, .marks, .place, .pin, .act, .stick, .run) {
+.city.arrive :is(.goal, .radar, .belt, .found, .marks, .place, .pin, .act, .stick, .run) {
   visibility: hidden;
 }
 .city.arrive .black {
@@ -358,17 +715,19 @@
 }
 .city .pin i {
   position: absolute;
-  left: -10px;
-  top: -10px;
-  width: 20px;
-  height: 20px;
-  background: #ffd21f;
-  transform: rotate(45deg);
-  box-shadow: 0 0 0 4px rgba(13, 23, 22, 0.55);
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  background: radial-gradient(circle, #cf4630 0 24%, #ffd21f 26%);
+  clip-path: var(--star);
+}
+.city .pin {
+  filter: drop-shadow(0 0 3px rgba(4, 12, 12, 0.9));
 }
 .city .pin b {
   position: absolute;
-  top: 17px;
+  top: 21px;
   transform: translateX(-50%);
   font: 600 15px/1 "Archivo", sans-serif;
   white-space: nowrap;
@@ -403,12 +762,13 @@
 }
 .city .act kbd {
   flex: none;
-  width: 38px;
-  height: 38px;
+  width: 46px;
+  height: 46px;
   display: grid;
   place-items: center;
-  background: var(--ink);
-  color: var(--cream);
+  background: var(--red);
+  color: #fff6e2;
+  clip-path: var(--star);
   font: 700 19px/1 "Archivo", sans-serif;
 }
 .city .stick,
@@ -417,7 +777,7 @@
 }
 @media (pointer: coarse) {
   .city .front .keys,
-  .city :is(.act, .torch, .sense, .snap) kbd {
+  .city :is(.act, .belt) kbd {
     display: none;
   }
   /* above the thumb stick, or beside it when the screen is low */
@@ -427,6 +787,9 @@
     padding: 7px 11px;
     font-size: 13px;
     line-height: 1.35;
+  }
+  .city[data-belt="pairs"] .caption {
+    max-width: calc(100% - 152px);
   }
   .city[data-low="true"]:not([data-tall="true"]) .caption {
     left: 164px;
@@ -438,7 +801,24 @@
     bottom: 176px;
   }
   .city .place {
-    bottom: 30%;
+    bottom: max(30%, 244px);
+  }
+  .city[data-belt="beside"] .place {
+    left: 170px;
+    bottom: 14px;
+    max-width: calc(100% - 290px);
+  }
+  .city .found {
+    bottom: 176px;
+    width: min(400px, calc(100% - 32px));
+  }
+  .city[data-belt="beside"] .found {
+    left: 170px;
+    bottom: 12px;
+    width: min(400px, calc(100% - 300px));
+  }
+  .city[data-belt="beside"] .found :is(span, small) {
+    font-size: 14px;
   }
   .city .stick {
     display: block;
@@ -954,6 +1334,10 @@
 .city[data-tall="true"] .file .in {
   padding: 20px 20px 0;
 }
+.city[data-tall="true"] .file .in::before {
+  height: 12px;
+  margin: -20px -20px 14px;
+}
 .city[data-tall="true"] .file .row {
   margin-inline: -20px;
   padding: 10px 20px 14px;
@@ -986,46 +1370,23 @@
   right: 20px;
 }
 .city[data-tall="true"] .goal {
-  right: 130px;
+  right: 134px;
+  top: 14px;
+  left: 12px;
+  column-gap: 10px;
 }
-.city[data-tall="true"] .radar,
-.city[data-tall="true"] .open-list {
-  width: 96px;
+.city:is([data-tall="true"], [data-low="true"]) .goal .tiles {
+  width: 58px;
+  height: 58px;
+}
+.city:is([data-tall="true"], [data-low="true"]) .goal .tiles {
+  align-self: start;
 }
 .city[data-tall="true"] .radar {
-  height: 96px;
-}
-.city[data-tall="true"] .open-list {
-  top: 122px;
-  font-size: 15px;
-}
-.city[data-tall="true"] :is(.torch, .sense, .snap) {
-  width: 96px;
-}
-.city[data-tall="true"] .torch {
-  top: 174px;
-}
-.city[data-tall="true"] .sense {
-  top: 226px;
-}
-.city[data-tall="true"] .snap {
-  top: 278px;
-}
-/* no room for a column: the buttons stand beside the compass */
-.city[data-low="true"]:not([data-tall="true"]) :is(.open-list, .torch, .sense, .snap) {
-  right: calc(max(16px, 2.4vw) + 150px);
-}
-.city[data-low="true"]:not([data-tall="true"]) .open-list {
-  top: 18px;
-}
-.city[data-low="true"]:not([data-tall="true"]) .torch {
-  top: 68px;
-}
-.city[data-low="true"]:not([data-tall="true"]) .sense {
-  top: 118px;
-}
-.city[data-low="true"]:not([data-tall="true"]) .snap {
-  top: 168px;
+  right: 14px;
+  width: 104px;
+  height: 104px;
+  top: 8px;
 }
 .city[data-low="true"] .front p {
   display: none;
@@ -1043,6 +1404,11 @@
 }
 .city[data-low="true"] .file .in {
   padding-top: 14px;
+}
+.city[data-low="true"] .file .in::before {
+  height: 10px;
+  margin-top: -14px;
+  margin-bottom: 10px;
 }
 .city[data-low="true"] .file .row {
   padding-block: 10px;

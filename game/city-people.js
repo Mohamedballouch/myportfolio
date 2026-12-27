@@ -27,7 +27,7 @@ export const cloth = () => {
 };
 const lathe = (pts, n = 28, from = 0, turn = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n, from, turn);
 // Merge a set of parts into one mesh per joint.
-function part(mat, list) {
+export function part(mat, list) {
   const b = new Batch(1e9);
   for (const [g, c, ...m] of list) b.add("m", (g === SPH || g === BALL) && Math.max(m[3], m[4], m[5]) < 0.045 ? DOT : g, mat4(...m), c, null);
   const o = new THREE.Group();

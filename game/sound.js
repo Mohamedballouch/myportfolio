@@ -128,6 +128,19 @@ export const sfx = {
       tone(3140, 0.03, 0.22, "sine", 3130, d);
     }
   },
+  // the water seller's hand bell
+  brass() {
+    if (!this.on) return;
+    for (let i = 0; i < 9; i++) {
+      tone(2093 + (i % 2) * 60, 0.028, 0.16, "sine", 2080, i * 0.14);
+      tone(5230, 0.01, 0.08, "sine", 5200, i * 0.14);
+    }
+  },
+  // something for the bag
+  find() {
+    if (!this.on) return;
+    [587, 740, 880, 1175].forEach((f, i) => tone(f, 0.06, 0.34, "triangle", f, i * 0.085));
+  },
   gulls() {
     if (!this.on) return;
     for (let i = 0; i < 5; i++) tone(900 + (i % 2) * 180, 0.045, 0.2, "sawtooth", 620, 0.05 + i * 0.23);

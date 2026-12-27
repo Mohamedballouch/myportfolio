@@ -10,6 +10,10 @@ A portfolio that opens as a small third-person detective game in 3D. The visitor
 - Each case has its own animated object in the window and opens a case file. The rain stops and the sun rises at the sea front, where the phone leads to contact details.
 - The case board pins up all eight cases and ties them together by the tools they share. Press a tool to follow its string; a shared tool in an open case leads back to the board.
 - The street is lived in: rooms with people behind the windows, a café, an orange juice cart, a passage of lanterns with a fountain, mopeds, taxis and stray cats.
+- **The souk** fills the last stretch before the sea: a wall of Beni Ourain and Berber rugs, slippers, tagines, Fes plates, pierced brass lanterns, and mint tea poured from high up. Further up are the spice bowls outside the grocer’s and the guerrab, the water seller, with a hand bell. Moroccan flags fly from the school, one of the offices and the gate.
+- **The city gate** ends the boulevard, with horseshoe arches, zellige and green roof tiles. The star over the arch lights one piece for every case opened, and its eight lanterns light one by one as souvenirs are found.
+- **Souvenirs**: eight small things to find on the way, from a nouss-nouss to a zellige tile. Each one turns once in front of the camera, with its Arabic name and a line about it, and goes into the bag (B). The bag gives a hint for the missing ones and can walk you there.
+- **The screen** is drawn from one shape, the eight-point star of Moroccan tilework: the progress star that is laid piece by piece, the compass, the five tools, the pin and the key prompt.
 - **The detective** is modelled in code: a sculpted face and gloves, feet that stay where they are put, and a coat whose skirt is simulated cloth, so it swings, folds and settles.
 - **Torch** (F) lights the rain and shows chalk arrows on the ground. They lead to the next case, and end in a ring with its number.
 - **Machine view** (V) redraws the street as points, by distance from the detective, and puts a box and a name on what is in sight. The names come from the scene itself. No AI model is running, and the screen says so.
@@ -55,6 +59,12 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `game/city-coast.js`         | The mosque, the tram, gulls, lightning, steam and the strings of bulbs           |
 | `game/city-things.js`        | The eight objects in the windows, front and back, and how each one moves         |
 | `game/city-life.js`          | The lantern passage, the blue steps, the juice cart, mopeds, café guests         |
+| `game/city-gate.js`          | The old city gate with its star and lanterns, and the flags                      |
+| `game/city-souk.js`          | The souk, the spice stall, the tea table and the water seller                    |
+| `game/city-goods.js`         | Tagine, teapot, glasses, slippers, spices, lantern and tile, as lists of parts   |
+| `game/city-finds.js`         | The eight souvenirs: waiting, picked up, put away                                |
+| `game/star.js`               | The eight-point star, shared by the screen and the gate                          |
+| `game/icons.js`              | Drawings for the tools and the souvenirs                                         |
 | `game/city-offices.js`       | The doors that open, and the six rooms behind them                               |
 | `game/city-parts.js`         | Shapes, materials and joining, shared by the objects and the rooms               |
 | `game/city-rooms.js`         | The rooms behind the windows, and the lights of the town further off             |
@@ -74,7 +84,7 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `game/places.js`             | Order of the cases and the stretches of the street                               |
 | `game/pictures.js`           | The photo clipped to each file                                                   |
 | `game/city-night.jpg`        | A still of the opening shot, shown while the city loads                          |
-| `game/city.css`              | Styles for the title, compass, prompts and files                                 |
+| `game/city.css`              | Styles for the title, compass, tools, bag and files                               |
 | `game/copy.js`               | Everything else the game says, in both languages                                 |
 | `game/cards.js`              | Case files, jobs and contact cards, built from `content.js`                      |
 | `game/stage.js`              | Loads the game, pauses it off screen, passes it the keyboard and the language    |
