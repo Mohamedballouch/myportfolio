@@ -27,6 +27,7 @@ import { makeFinds } from "./city-finds.js";
 import { GATE } from "./city-gate.js";
 import { cat, passer } from "./city-people.js";
 import { car, carsWet } from "./city-car.js";
+import { footprint, kerbside, makeCab } from "./city-drive.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
 import { makeCoast } from "./city-coast.js";
 import { MINARET, STOPS, clearOf } from "./city-mosque.js";
@@ -51,7 +52,8 @@ const HTML = `
 </div>
 <div class="goal"><span class="tiles"></span><button type="button" data-do="lead"><span class="what"></span><small></small></button><p class="count" role="status"></p></div>
 <canvas class="radar" width="176" height="176" aria-hidden="true"></canvas>
-<div class="belt">${[["board", "open-list", "list", "L"], ["bag", "bag", "bag", "B"], ["torch", "torch", "torch", "F"], ["sight", "sense", "sight", "V"], ["card", "snap", "card", "P"]].map(([icon, name, act, key]) => `<button type="button" class="${name}" data-do="${act}"${/torch|sense/.test(name) ? ' aria-pressed="false"' : ""}><i>${TOOLS[icon]}</i><span></span><kbd aria-hidden="true">${key}</kbd></button>`).join("")}</div>
+<div class="meter" hidden><b>0</b><i>km/h</i><span></span></div><p class="helm" role="status"></p>
+<div class="belt">${[["board", "open-list", "list", "L"], ["bag", "bag", "bag", "B"], ["torch", "torch", "torch", "F"], ["sight", "sense", "sight", "V"], ["card", "snap", "card", "P"], ["taxi", "hail", "taxi", "T"]].map(([icon, name, act, key]) => `<button type="button" class="${name}" data-do="${act}"${/torch|sense/.test(name) ? ' aria-pressed="false"' : ""}><i>${TOOLS[icon]}</i><span></span><kbd aria-hidden="true">${key}</kbd></button>`).join("")}</div>
 <canvas class="marks" aria-hidden="true"></canvas>
 <p class="caption" role="status"></p>
 <div class="place" aria-live="polite"><p class="street"><b></b> <bdi lang="ar"></bdi></p><strong></strong><span></span></div>
@@ -179,7 +181,7 @@ async function build(root, shell, lang) {
     const side = i % 2 ? 1 : -1;
     return { ...p, x: side * 7.55, lane: side * 7.55, z: -8 - i * 14, v: (i % 3 ? 1 : -1) * (1 + (i % 4) * 0.12) };
   });
-  const parked = [["#20453f", 4.02, -6, 0], ["#d9cda8", -4.02, -20, 0], ["#7a2a22", 4.02, -39, 0], ["#38424a", -4.02, -55, 0], ["#c7b07a", 4.02, -57.5, 0], ["#1f3b4a", 4.02, -88, 0], ["#d5d3c8", -4.02, -86.4, 0], ["#4a2320", -4.02, -118, 0], ["#2d4a3c", 4.02, -135, 0]];
+  const parked = [["#d9cda8", -4.02, -20, 0], ["#7a2a22", 4.02, -39, 0], ["#38424a", -4.02, -55, 0], ["#c7b07a", 4.02, -57.5, 0], ["#1f3b4a", 4.02, -88, 0], ["#d5d3c8", -4.02, -86.4, 0], ["#4a2320", -4.02, -118, 0], ["#2d4a3c", 4.02, -135, 0]];
   const still = [];
   for (const [c, x, z] of parked) {
     const k = car(c);
@@ -189,11 +191,12 @@ async function build(root, shell, lang) {
     still.push(k.root);
     world.colliders.push([x - 0.95, x + 0.95, z - 2.15, z + 2.15]);
   }
+  const cab = makeCab(scene, world.colliders); // waits at the kerb where the walk begins
   const CORNER = -158.6;
   const traffic = [["#b3271e", true, 0.1, 1], ["#b3271e", true, 0.62, -1], ["#d8d2bd", false, 0.42, 1]].map(([c, taxi, at, dir]) => {
     const k = car(c, { taxi, lights: true });
     scene.add(k.root);
-    return { ...k, taxi, s: at * 300, dir, v: 8, now: 8 };
+    return { ...k, taxi, s: at * 300, dir, v: 8, now: 8, off: 0, fed: 0, box: [] };
   });
   // the road: down the boulevard, round the corner, along the sea
   const LEN = 74 - CORNER;
@@ -291,7 +294,7 @@ async function build(root, shell, lang) {
   // the telescope: which stop, how far the visitor has turned from it, and where the eye is on its way there
   const scope = { stop: 0, hour: 1, yaw: 0, up: 0, at: null, aim: new THREE.Vector3() };
 
-  const { blocked, pathTo } = makePaths(world.colliders);
+  const { blocked, pathTo, changed } = makePaths(world.colliders);
   // how far the camera can pull back before it meets a wall
   const seesThrough = (x0, z0, x1, z1) => {
     let f = 1;
@@ -380,7 +383,8 @@ async function build(root, shell, lang) {
     trail = { to: goal, when: clock, marks: torch.mark(way, floorAt, goal.kind === "phone" ? "phone" : String(ORDER.indexOf(goal.id) + 1)) };
   }
 
-  function move(dt) {
+  // which way the keys or the stick point: right, and ahead
+  function wish() {
     let ix = 0;
     let iz = 0;
     if (mode === "play") {
@@ -391,6 +395,122 @@ async function build(root, shell, lang) {
       ix += stick.x;
       iz += stick.y;
     }
+    return [ix, iz];
+  }
+
+  /* ---- the taxi ---- */
+  const ride = { spot: { id: "cab", kind: "cab", pos: new THREE.Vector3(), look: new THREE.Vector3() }, leave: null, bump: 0, honk: false, drip: 0 };
+  const besideCab = () => {
+    const { x, z, yaw } = cab.c;
+    ride.spot.pos.set(x + Math.cos(yaw) * 1.5, 0, z - Math.sin(yaw) * 1.5);
+    ride.spot.look.set(x, 1, z);
+    return ride.spot;
+  };
+  function getIn() {
+    if (cab.on || cab.coming) return;
+    land();
+    finds.stow();
+    route = [];
+    after = null;
+    ride.leave = null;
+    keys.clear();
+    cab.seat(true);
+    changed();
+    hero.root.visible = puss.root.visible = false;
+    lit = 0;
+    torch.shine(lens3, ray, 0);
+    you.speed = 0;
+    look.idle = 9;
+    root.dataset.drive = "true";
+    $(".meter").hidden = false;
+    $(".run").setAttribute("aria-pressed", "false");
+    runKey = false;
+    label();
+    sfx.door();
+    renderer.domElement.focus({ preventScroll: true });
+  }
+  // the seat is empty again; where you stand is up to the caller
+  function emptySeat() {
+    cab.seat(false);
+    changed();
+    hero.root.visible = puss.root.visible = true;
+    ride.leave = null;
+    delete root.dataset.drive;
+    $(".meter").hidden = true;
+    keys.clear();
+    label();
+    sfx.engine(null);
+    sfx.clunk();
+  }
+  // brake first, then step out on the side you want to go to
+  const getOut = (to = null) => (ride.leave = { to });
+  function stepOut() {
+    const { to } = ride.leave;
+    const { x, z, yaw } = cab.c;
+    emptySeat();
+    const want = to?.pos ?? { x: x >= 0 ? 9 : -9, z };
+    const spot = [1.5, 2.3, 3.1]
+      .flatMap((d) => [1, -1].map((s) => [x + Math.cos(yaw) * d * s, z - Math.sin(yaw) * d * s]).sort((a, b) => Math.hypot(a[0] - want.x, a[1] - want.z) - Math.hypot(b[0] - want.x, b[1] - want.z)))
+      .concat([[x - Math.sin(yaw) * 2.9, z - Math.cos(yaw) * 2.9]])
+      .find(([a, b]) => !blocked(a, b) && !coast.tram.inside(a, b));
+    if (spot) [you.x, you.z] = spot;
+    you.yaw = Math.atan2(want.x - you.x, want.z - you.z);
+    kitty.x = you.x + 0.5;
+    kitty.z = you.z + 0.9;
+    look.idle = 0;
+    if (to) walkTo(to);
+  }
+  // T: get out, walk over to it, or have it come to you
+  function taxi() {
+    if (mode !== "play" || cab.coming) return;
+    if (cab.on) return getOut();
+    land();
+    finds.stow();
+    if (Math.hypot(cab.c.x - you.x, cab.c.z - you.z) < 10) return walkTo(besideCab());
+    const to = kerbside(you.x, you.z);
+    // it joins the road in front of any car it would otherwise run into
+    const behind = traffic.map((t) => [(to.x - t.root.position.x) * Math.sin(to.yaw) + (to.z - t.root.position.z) * Math.cos(to.yaw), Math.abs((to.x - t.root.position.x) * Math.cos(to.yaw) - (to.z - t.root.position.z) * Math.sin(to.yaw))]);
+    cab.come(to, Math.min(34, ...behind.filter(([along, across]) => across < 2 && along > 14 && along < 42).map(([along]) => along - 7)));
+    changed();
+    sfx.horn(true);
+  }
+  function atTheWheel(dt) {
+    let [steer, go] = wish();
+    let hand = keys.has(" ") && mode === "play";
+    if (ride.leave) {
+      hand = Math.abs(cab.c.speed) > 0.3;
+      go = hand ? -Math.sign(cab.c.speed) * 0.9 : 0;
+    }
+    const near = traffic.filter((t) => t.root.visible && Math.hypot(t.root.position.x - cab.c.x, t.root.position.z - cab.c.z) < 9);
+    const hit = cab.drive({ go, steer, hand }, dt, near.map((t) => footprint({ x: t.root.position.x, z: t.root.position.z, yaw: t.root.rotation.y }, t.box)));
+    ride.go = go;
+    ride.stop = hand || go * cab.c.speed < -0.2;
+    if (hit > 1.4 && clock > ride.bump) {
+      ride.bump = clock + 0.35;
+      sfx.bump(clamp(hit / 12, 0, 1));
+    }
+    you.x = kitty.x = cab.c.x;
+    you.z = kitty.z = cab.c.z;
+    you.yaw = cab.c.yaw;
+    you.y = 0;
+    rain.u.torch.value.set(cab.lamp.x, cab.lamp.y, cab.lamp.z, 0.8 * (1 - hour));
+    rain.u.aim.value.copy(cab.ray);
+    // rings on the wet road where the tyres have been
+    if (cab.c.way > ride.drip) {
+      ride.drip = cab.c.way + 1.1;
+      const side = (footfall = (footfall + 1) % 6) % 2 ? 0.72 : -0.72;
+      mirror.u.feet.value[footfall].set(you.x - Math.sin(you.yaw) * 1.3 + Math.cos(you.yaw) * side, you.z - Math.cos(you.yaw) * 1.3 - Math.sin(you.yaw) * side, clock);
+    }
+    if (sfx.on) {
+      const v = Math.abs(cab.c.speed);
+      sfx.engine(v < 6 ? v / 7 : v < 10.5 ? 0.45 + (v - 6) / 10 : 0.5 + (v - 10.5) / 9, Math.abs(go) * 0.9, clamp(cab.c.slide / 4, 0, 1));
+    }
+    if (ride.leave && Math.abs(cab.c.speed) < 0.35) stepOut();
+  }
+
+  function move(dt) {
+    if (cab.on) return atTheWheel(dt);
+    const [ix, iz] = wish();
     let len = Math.hypot(ix, iz);
     const wasX = seenX;
     const wasZ = seenZ;
@@ -503,15 +623,49 @@ async function build(root, shell, lang) {
     for (const t of traffic) {
       const [x, z] = place(t);
       const [ax, az] = place({ ...t, s: t.s + 7 });
-      const wait = Math.hypot(ax - you.x, az - you.z) < 4.2 || Math.hypot((x + ax) / 2 - you.x, (z + az) / 2 - you.z) < 3.2;
+      const room = cab.on ? 2 : 0;
+      let wait = Math.hypot(ax + t.off - you.x, az - you.z) < 4.2 + room || Math.hypot((x + ax) / 2 + t.off - you.x, (z + az) / 2 - you.z) < 3.2 + room;
+      // pull out round a taxi that somebody has left in the road
+      const lane = t.dir > 0 ? 1.75 : -1.75;
+      const ahead = (z - cab.c.z) * t.dir;
+      const round = !cab.on && z > -146 && ahead > -6 && ahead < 15 && Math.abs(cab.c.x - lane) < 2.1;
+      const past = cab.c.x - t.dir * 2.5; // where there is room to pass it
+      const [bx0, bx1, bz0, bz1] = footprint(cab.c, t.box);
+      const inWay = (x, z) => x > bx0 - 0.95 && x < bx1 + 0.95 && z > bz0 - 0.95 && z < bz1 + 0.95;
+      // wait for whoever is coming the other way
+      const met = round && ahead > 5 && traffic.some((o) => o.dir !== t.dir && Math.abs(o.root.position.x - past) < 2 && (z - o.root.position.z) * t.dir > 0 && (z - o.root.position.z) * t.dir < 26);
+      if (met) wait = ahead < 11 || wait;
+      t.off = damp(t.off, round && !met ? clamp(past - lane, -3.4, 3.4) : 0, 1.8, dt);
+      if (!cab.on && !round && (inWay(ax + t.off, az) || inWay((x + ax) / 2 + t.off, (z + az) / 2))) {
+        wait = true;
+        // nobody comes back for it: it goes and parks itself
+        if ((t.fed += dt) > 6) cab.put({ x: 4.02, z: -6, yaw: Math.PI });
+      } else t.fed = 0;
+      if (traffic.some((o) => o !== t && o.dir === t.dir && Math.hypot(o.root.position.x - ax, o.root.position.z - az) < 4.6)) wait = true;
       t.now = damp(t.now, wait ? 0 : t.v, wait ? 6 : 1.4, dt);
       t.s += t.now * dt;
       const [px, pz, yaw] = place(t);
-      t.root.position.set(px, Math.sin(clock * 11 + t.s) * 0.004, pz);
+      t.root.position.set(px + t.off, Math.sin(clock * 11 + t.s) * 0.004, pz);
       t.root.rotation.y = yaw;
       t.wheels.forEach((w) => (w.rotation.x += (t.now * dt) / 0.31));
-      t.root.visible = Math.hypot(px - eye.x, pz - eye.z) < 110 && (mode !== "file" || Math.abs(pz - current.look.z) > 7.5);
+      t.root.visible = Math.hypot(px - eye.x, pz - eye.z) < 110 && !(cab.on && Math.hypot(px + t.off - eye.x, pz - eye.z) < 3) && (mode !== "file" || Math.abs(pz - current.look.z) > 7.5);
     }
+  }
+
+  function rank(dt) {
+    if (cab.update(dt, clock, { calm: calm.matches, dark: 1 - hour, wet: rain.u.amount.value, braking: cab.on && ride.stop })) {
+      changed();
+      sfx.horn(true);
+    }
+    besideCab();
+    cab.root.visible = mode === "title" || mode === "play" || (mode === "file" && (Math.abs(cab.c.z - current.look.z) > 7.5 || Math.sign(cab.c.x) !== Math.sign(current.look.x)));
+    if (!cab.on) return;
+    const dial = $(".meter b");
+    const v = String(Math.round(Math.abs(cab.c.speed) * 3.6));
+    if (dial.textContent !== v) dial.textContent = v;
+    const way = `${Math.round(cab.c.way)} m`;
+    const long = $(".meter span");
+    if (long.textContent !== way) long.textContent = way;
   }
 
   /* ---- camera ---- */
@@ -602,6 +756,25 @@ async function build(root, shell, lang) {
         k = 1.5;
         f = slim ? 62 : 54;
       }
+    } else if (cab.on) {
+      // behind the taxi, swinging wide in the bends
+      look.idle += dt;
+      const v = Math.abs(cab.c.speed);
+      if (look.idle > 0.9 && v > 0.6) {
+        const d = you.yaw - Math.PI - look.yaw;
+        look.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * (cab.c.speed < 0 ? 0.6 : 1.3 + v * 0.2)));
+        look.pitch = damp(look.pitch, 0.13, 1, dt);
+      }
+      const run = calm.matches ? 0 : smooth(4, 15, v);
+      const dist = (slim ? 8.4 : 6.5) + run * 1.3;
+      const cp = Math.cos(look.pitch);
+      const ex = you.x + Math.sin(look.yaw) * cp * dist;
+      const ez = you.z + Math.cos(look.yaw) * cp * dist;
+      const s = Math.max(0.5, seesThrough(you.x, you.z, ex, ez));
+      wantEye.set(you.x + (ex - you.x) * s, Math.max(0.5, 1.95 + Math.sin(look.pitch) * dist), you.z + (ez - you.z) * s);
+      wantAim.set(you.x - Math.sin(look.yaw) * 3.4, 1.5 - look.pitch * 0.6, you.z - Math.cos(look.yaw) * 3.4);
+      f = 55 + run * 13;
+      k = 11;
     } else {
       look.idle += dt;
       const moving = you.speed > 0.4;
@@ -740,6 +913,19 @@ async function build(root, shell, lang) {
     order.sort((a, b) => a.d - b.d);
     beams.forEach((l, i) => {
       const o = order[i];
+      if (i === 2 && set === undefined && cab.on) {
+        // or to the headlights
+        l.angle = 0.5;
+        l.penumbra = 0.85;
+        l.color.set("#ffeccb");
+        l.position.copy(cab.lamp);
+        l.target.position.copy(cab.lamp).addScaledVector(cab.ray, 8);
+        l.decay = 1.1;
+        l.distance = 34;
+        l.intensity = 210 * (1 - hour * 0.8);
+        return;
+      }
+      l.distance = 17;
       const hand = i === 2 && set === undefined ? lit : 0; // the third lamp away lends its light to the torch
       l.angle = hand > 0.5 ? SPREAD : 1.08;
       l.penumbra = hand > 0.5 ? 0.6 : 0.75;
@@ -778,9 +964,18 @@ async function build(root, shell, lang) {
   function hud(dt) {
     if (mode === "title") return;
     near = mode === "play" ? [...spots, ...finds.items.filter((i) => i.taken < 0)].filter((s) => Math.hypot(s.pos.x - you.x, s.pos.z - you.z) < (s.kind === "phone" ? 3 : 2.4)).sort((a, b) => a.pos.distanceTo(hero.root.position) - b.pos.distanceTo(hero.root.position))[0] ?? null : null;
+    if (cab.on) near = mode === "play" ? { id: "out", kind: "out", to: spots.map((s) => [s, Math.hypot(s.pos.x - you.x, s.pos.z - you.z)]).filter(([, d]) => d < 9).sort((a, b) => a[1] - b[1])[0]?.[0] ?? null } : null;
+    else if (!near && mode === "play" && !cab.coming && Math.hypot(cab.c.x - you.x, cab.c.z - you.z) < 5.8) near = ride.spot;
     const act = $(".act");
-    act.classList.toggle("show", Boolean(near) && !route.length);
-    if (near && act.dataset.id !== near.id) {
+    act.classList.toggle("show", Boolean(near) && !route.length && !(cab.on && !touch && !near.to && Math.abs(cab.c.speed) > 2));
+    if (near?.kind === "out" && act.dataset.id !== `out:${near.to?.id}`) {
+      act.dataset.id = `out:${near.to?.id}`;
+      act.querySelector("span").textContent = near.to ? w.cab.outAt(nameOf(near.to)) : w.cab.out;
+    } else if (near?.kind === "cab" && act.dataset.id !== "cab") {
+      act.dataset.id = "cab";
+      act.querySelector("span").textContent = w.cab.drive;
+    }
+    if (near && near.kind !== "out" && act.dataset.id !== near.id) {
       act.dataset.id = near.id;
       act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "phone" ? w.answer : near.kind === "scope" ? w.scope.look : near.kind === "find" ? w.pickUp(w.finds[near.id].name) : w.lookInside(nameOf(near));
     }
@@ -887,7 +1082,7 @@ async function build(root, shell, lang) {
     $(".intro").textContent = copy[lang].heroIntro;
     $('.menu [data-do="start"]').textContent = w.start;
     $('.menu [data-do="list"]').textContent = w.list;
-    for (const [name, key, full] of [["open-list", "board", w.list], ["bag", "bag", w.bag], ["torch", "torch", w.torch], ["sense", "sight", w.sight], ["snap", "card", w.card]]) {
+    for (const [name, key, full] of [["open-list", "board", w.list], ["bag", "bag", w.bag], ["torch", "torch", w.torch], ["sense", "sight", w.sight], ["snap", "card", w.card], ["hail", "taxi", w.cab.call]]) {
       const b = $(`.${name}`);
       b.querySelector("span").textContent = b.title = w.belt[key];
       b.title = full;
@@ -895,7 +1090,8 @@ async function build(root, shell, lang) {
       b.setAttribute("aria-label", full.toLowerCase().includes(w.belt[key].toLowerCase()) ? full : `${w.belt[key]}: ${full}`);
     }
     $(".keys").innerHTML = w.keys;
-    $(".run").textContent = w.run;
+    $(".run").textContent = cab.on ? w.cab.horn : w.run;
+    $(".helm").innerHTML = cab.on ? (touch ? w.cab.touch : w.cab.help) : "";
     $(".caption").textContent = sight ? w.sightNote : "";
     $(".card").setAttribute("aria-label", w.cardTitle);
     $(".trove").setAttribute("aria-label", w.bag);
@@ -989,6 +1185,8 @@ async function build(root, shell, lang) {
   function open(s) {
     if (s.kind === "find") return pick(s);
     if (s.kind === "scope") return lookOut();
+    if (s.kind === "cab") return Math.hypot(s.pos.x - you.x, s.pos.z - you.z) < 2.6 ? getIn() : walkTo(s);
+    if (s.kind === "out") return getOut(s.to);
     finds.stow();
     land();
     current = s;
@@ -1095,6 +1293,11 @@ async function build(root, shell, lang) {
     root.classList.add("dark-cut");
     cutting = setTimeout(() => {
       coast.tram.leave();
+      if (cab.on) {
+        // it drops you off
+        cab.put(kerbside(s.pos.x, s.pos.z + 3.4));
+        emptySeat();
+      }
       $(".file").hidden = $(".hold").hidden = true;
       current = null;
       mode = "play";
@@ -1172,6 +1375,7 @@ async function build(root, shell, lang) {
       ...crowd.filter((p) => p.root.visible).map((p) => ({ kind: "person", at: at(p.root), size: p.hooded ? person : [1.1, 2.15, 1.1] })),
       ...still.filter((k) => k.visible).map((k) => ({ kind: "car", at: at(k), size: box(k) })),
       ...traffic.filter((k) => k.root.visible).map((k) => ({ kind: k.taxi ? "taxi" : "car", at: at(k.root), size: box(k.root) })),
+      ...(cab.on || !cab.root.visible ? [] : [{ kind: "taxi", at: at(cab.root), size: box(cab.root) }]),
       { kind: "cat", at: at(puss.root), size: [0.34, 0.42, 0.44] },
       { kind: "tram", at: [coast.tram.t.x, 0.1, -163.6], size: [26, 3.4, 2.6] },
       ...spots.filter((s) => s.kind !== "scope").map((s) => ({ kind: "case", at: [s.look.x, KERB, s.look.z], size: s.kind === "phone" ? [1.2, 2.7, 1.2] : s.wide ? [1, 5.4, 3] : [1, 3.1, 3], name: nameOf(s) })),
@@ -1278,6 +1482,7 @@ async function build(root, shell, lang) {
       if (li) follow($(".board"), on ? { id: li.dataset.id } : {});
     });
   const walkTo = (s) => {
+    if (cab.on) return travel(s);
     land();
     if (mode === "file") close();
     route = pathTo(you, s.pos);
@@ -1305,7 +1510,7 @@ async function build(root, shell, lang) {
       sfx.clunk();
       return trace(thread === tool ? null : tool);
     }
-    ({ start: begin, sight: () => setSight(), torch: () => setTorch(), card: takeCard, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, stop: () => goStop(scope.stop + 1), hours: () => {
+    ({ start: begin, sight: () => setSight(), torch: () => setTorch(), card: takeCard, taxi, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, stop: () => goStop(scope.stop + 1), hours: () => {
       scope.hour = 1 - scope.hour;
       fillScope();
     }, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
@@ -1326,7 +1531,14 @@ async function build(root, shell, lang) {
     }
     if (k === "l" && mode === "play") return list(true);
     if (k === "b" && mode === "play") return showBag(true);
-    if (k === "f" && mode === "play") return setTorch();
+    if (k === "f" && mode === "play") return cab.on ? undefined : setTorch();
+    if (k === "t" && mode === "play") return taxi();
+    if (cab.on && mode === "play" && (k === "h" || k === " ") && !e.target.closest("button, a")) {
+      e.preventDefault();
+      if (k === " ") keys.add(k);
+      else if (!e.repeat) sfx.horn();
+      return;
+    }
     if (k === "v" && mode === "play") return setSight();
     if (k === "p" && mode === "play") return takeCard();
     if (mode === "file") {
@@ -1417,6 +1629,7 @@ async function build(root, shell, lang) {
   const runner = $(".run");
   runner.addEventListener("pointerdown", (e) => {
     e.preventDefault();
+    if (cab.on) return sfx.horn();
     runKey = !runKey;
     runner.setAttribute("aria-pressed", String(runKey));
   });
@@ -1429,11 +1642,12 @@ async function build(root, shell, lang) {
   let frames = 0;
   let ringAt = 0;
   let rainAt = 0;
-  const hidden = [torch.chalk, torch.beam, rain.mesh, drops.mesh, ...wetParts, sea.mesh, ...mist, coast.steam.mesh];
+  const hidden = [cab.spray, torch.chalk, torch.beam, rain.mesh, drops.mesh, ...wetParts, sea.mesh, ...mist, coast.steam.mesh];
   function step(dt) {
     clock += dt;
     move(dt);
     others(dt);
+    rank(dt);
     handle(dt);
     shoot(dt);
     lightUp(dt);
@@ -1441,7 +1655,7 @@ async function build(root, shell, lang) {
     if (root.classList.contains("holding") !== Boolean(finds.held())) tellFind();
     sense(dt);
     hud(dt);
-    if (sfx.on) sfx.music({ hour, open: current?.door?.open ?? 0 });
+    if (sfx.on) sfx.music({ hour, open: cab.on ? 0.7 : (current?.door?.open ?? 0) }); // the car has a radio
     if (sfx.on && clock > rainAt) {
       rainAt = clock + 0.6;
       sfx.rain(0.075 * rain.u.amount.value);
@@ -1461,7 +1675,7 @@ async function build(root, shell, lang) {
   }
   // one more picture of the street for shiny things to reflect
   const views = [[-12, 0], [-68, 0], [-122, 0], [-206, 1]];
-  const unseen = [...hidden, ...finds.items.flatMap((i) => [i.g, i.mark]), hero.root, puss.root, coast.tram.root].filter(Boolean);
+  const unseen = [...hidden, ...finds.items.flatMap((i) => [i.g, i.mark]), hero.root, puss.root, cab.root, coast.tram.root].filter(Boolean);
   function reflect() {
     const [z, h] = views.shift();
     const at = { x: you.x, z: you.z, hour };

@@ -276,3 +276,38 @@ test("the telescope has words for every stop and never goes inside the mosque", 
   for (let high = 0; high <= 96; high++) assert.ok(clearOf(0, high) >= (high < 24 ? 76 : 50), `${high}`);
   assert.equal(STOPS.filter((s) => s.roof).length, 1);
 });
+
+test("the taxi keeps to the road, brakes, and never goes through a wall", async () => {
+  const { drive, newCab, kerbside, TOP } = await import("../game/city-drive.js");
+  const walls = [[-1, 1, -72, -70], [3.07, 4.97, -92.15, -87.85]];
+  const c = newCab();
+  const run = (n, input) => {
+    let hit = 0;
+    for (let i = 0; i < n; i++) hit = Math.max(hit, drive(c, input, 1 / 60, walls));
+    return hit;
+  };
+  run(30, { go: 1, steer: -1 });
+  run(150, { go: 1 });
+  assert.ok(c.speed > 9 && c.speed <= TOP && c.z < -20, "it pulls away towards the sea");
+  run(90, { go: -1 });
+  assert.ok(c.speed < 0.5, "and stops");
+  Object.assign(c, newCab(), { x: 0, z: -60, vz: -12 });
+  assert.ok(run(60, {}) > 5 && c.z > -70 + 1.25 + 0.8, "a wall is a wall");
+  let seed = 11;
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  Object.assign(c, newCab());
+  for (let n = 0; n < 200; n++) {
+    run(40, { go: r() * 2 - 0.6, steer: r() * 2 - 1, hand: r() > 0.9 });
+    for (const k of [1.25, 0, -1.25]) {
+      const x = c.x + Math.sin(c.yaw) * k;
+      const z = c.z + Math.cos(c.yaw) * k;
+      assert.ok((Math.abs(x) < 4.5 && z < 11) || (Math.abs(x) < 33 && z < -154.9), `${x} ${z}`);
+      assert.ok(z > -161.8);
+    }
+  }
+  for (const [x, z] of [[8, 5], [-8, -80], [0, -148], [20, -170], [-33, -156]]) {
+    const p = kerbside(x, z);
+    assert.ok(Math.hypot(p.x - x, p.z - z) < 14 && (Math.abs(p.x) < 4.2 || p.z < -156));
+  }
+  for (const lang of languages) assert.ok(words[lang].cab.outAt("X").includes("X"));
+});

@@ -16,6 +16,7 @@ A portfolio that opens as a small third-person detective game in 3D. The visitor
 - **Souvenirs**: eight small things to find on the way, from a nouss-nouss to a zellige tile. Each one turns once in front of the camera, with its Arabic name and a line about it, and goes into the bag (B). The bag gives a hint for the missing ones and can walk you there.
 - **The screen** is drawn from one shape, the eight-point star of Moroccan tilework: the progress star that is laid piece by piece, the compass, the five tools, the pin and the key prompt.
 - **The detective** is modelled in code: a sculpted face with a short beard, a trench coat with straps, buckles and pocket flaps, a striped wool scarf whose loose end flies when running, and a satchel with a brass star for the souvenirs. Feet stay where they are put, and the skirt of the coat is simulated cloth. Left alone, the detective takes notes or straightens the hat.
+- **A petit taxi to drive** (T calls it, E gets in and out). Arrow keys or WASD, Space to slide, H for the horn; on a phone, the stick drives and the run button becomes the horn. It keeps to the road, bounces off walls, throws up spray and lights the wet street with its headlights. Other cars wait for it or go round it, and trips from the case board drop the visitor off beside it.
 - **Torch** (F) lights the rain and shows chalk arrows on the ground. They lead to the next case, and end in a ring with its number.
 - **Machine view** (V) redraws the street as points, by distance from the detective, and puts a box and a name on what is in sight. The names come from the scene itself. No AI model is running, and the screen says so.
 - **Doors** of the four jobs, the school and the lab stand ajar when you come near and open when you look inside. Behind each is a room about the work done there.
@@ -78,6 +79,7 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `game/city-torch.js`         | The torch beam, and the chalk that only shows inside it                          |
 | `game/city-people.js`        | The cat, passers-by and the people at the café                                   |
 | `game/city-car.js`           | Cars and taxis, with rain on the paint                                           |
+| `game/city-drive.js`         | The taxi you can drive: handling, walls, lights, spray, who sits inside          |
 | `game/city-sky.js`           | Sky, sea, rain, wet ground, mist and the film look                               |
 | `game/city-lens.js`          | Contact shadows, focus and the points of the machine view                        |
 | `game/city-probes.js`        | Pictures of the street, used for reflections                                     |
@@ -118,4 +120,4 @@ The publishing workflow is manual and restricted to `main`. Custom-domain DNS se
 
 ## Validation
 
-Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, the names in the machine view, an object in the window for every project, a room behind every job's door, a street plate for every stretch of the walk, the keys of the music, the detective’s shape, stride and coat, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.
+Checks cover the canonical content, interface completeness in both languages, the facts in every case file, a picture and a place in the order for every project, the links on the case board, the names in the machine view, an object in the window for every project, a room behind every job's door, a street plate for every stretch of the walk, the keys of the music, the detective’s shape, stride and coat, how the taxi drives, route finding, content escaping, DOI links and local anchors. Browser visual testing is separate from these automated checks.

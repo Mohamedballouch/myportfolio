@@ -1,4 +1,4 @@
-// Small drawings for the screen: the five tools on the belt, and the eight souvenirs.
+// Small drawings for the screen: the six tools on the belt, and the eight souvenirs.
 const svg = (inner) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const line = (d, w = 3) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const fill = (d, c = "currentColor") => `<path d="${d}" fill="${c}"/>`;
@@ -8,6 +8,7 @@ export const TOOLS = {
   board: svg(line("M12 15 34 13 24 35Z", 2) + `<rect x="6" y="8" width="13" height="12" rx="1" fill="currentColor"/><rect x="28" y="6" width="13" height="12" rx="1" fill="currentColor"/><rect x="17" y="29" width="14" height="12" rx="1" fill="currentColor"/>`),
   bag: svg(line("M15 20C15 6 33 6 33 20") + fill("M8 19H40L37 40Q36 42 34 42H14Q12 42 11 40Z") + `<path d="m24 23 2.3 4.3 4.7-1.2-1.2 4.7 4.2 2.2-4.2 2.3 1.2 4.7-4.7-1.2L24 43l-2.3-4.2-4.7 1.2 1.2-4.7-4.2-2.3 4.2-2.2-1.2-4.7 4.7 1.2Z" transform="translate(6.7 6.4) scale(.72)" fill="var(--tile)"/>`),
   torch: svg(fill("M6 30 20 16 32 28 18 42Q15 44 12 41L7 36Q4 33 6 30Z") + fill("M22 14 27 9 39 21 34 26Z") + line("M34 7 36 3M41 14l4-2M39 9l4-4", 2.6)),
+  taxi: svg(fill("M19 5H29V11H19ZM14 12H34L38 23Q43 24 43 28V37H40V41H33V37H15V41H8V37H5V28Q5 24 10 23Z") + `<path d="M16.5 15H31.5L34 23H14Z" fill="var(--tile)"/>` + dot(12, 30, 2.8, "var(--tile)") + dot(36, 30, 2.8, "var(--tile)")),
   sight: svg(line("M6 14V7H13M35 7H42V14M42 34V41H35M13 41H6V34") + line("M11 24Q24 10 37 24 24 38 11 24Z", 2.6) + dot(24, 24, 5)),
   card: svg(`<path d="M5 14H15L18 9H30L33 14H43V39H5Z" fill="currentColor"/><circle cx="24" cy="26" r="8.5" fill="var(--tile)"/><circle cx="24" cy="26" r="5" fill="currentColor"/>`),
 };

@@ -96,7 +96,7 @@ export function car(colour, { taxi = false, lights = false } = {}) {
   }
   b.add("metal", BOX, mat4(0, 0.64, 2.055, 0.78, 0.13, 0.03), dark);
   for (let k = 0; k < 4; k++) b.add("metal", BOX, mat4(0, 0.595 + k * 0.03, 2.075, 0.76, 0.008, 0.01), trim);
-  b.add("metal", new THREE.TorusGeometry(0.17, 0.014, 6, 18), mat4(-0.3, 1.02, 0.5, 1, 1, 1, -0.5), dark);
+  b.add("metal", new THREE.TorusGeometry(0.17, 0.014, 6, 18), mat4(0.3, 1.02, 0.5, 1, 1, 1, -0.5), dark);
   b.add("metal", CYL, mat4(0.62, 1.18, 0.95, 0.006, 0.62, 0.006, 0.3), dark);
   b.add("seat", BOX, mat4(0, 0.3, 0, 1.3, 0.12, 3.1), "#060808");
   if (taxi) {

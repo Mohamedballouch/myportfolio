@@ -118,5 +118,6 @@ export function makePaths(colliders) {
     return out;
   }
 
-  return { blocked, pathTo };
+  // something heavy has moved, so survey again before the next route
+  return { blocked, pathTo, changed: () => (cost = null) };
 }

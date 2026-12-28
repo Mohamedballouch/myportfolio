@@ -251,7 +251,7 @@
   filter: drop-shadow(0 4px 10px rgba(4, 12, 12, 0.6));
 }
 
-/* the belt: five tools, each on its own tile */
+/* the belt: six tools, each on its own tile */
 .city .belt {
   display: grid;
   gap: 6px;
@@ -281,6 +281,9 @@
 }
 .city .belt .snap {
   --tile: #2a5b96;
+}
+.city .belt .hail {
+  --tile: #b3271e;
 }
 .city .belt i {
   display: grid;
@@ -1596,5 +1599,154 @@
     min-height: 44px;
     padding: 6px 12px;
     font-size: 15px;
+  }
+}
+
+/* at the wheel of the taxi */
+.city .meter,
+.city .helm {
+  position: absolute;
+  display: none;
+}
+.city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="title"]) .meter {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  justify-content: end;
+  column-gap: 7px;
+  right: max(16px, 2.4vw);
+  bottom: 26px;
+  min-width: 148px;
+  padding: 10px 16px 12px;
+  background: #140b09;
+  border: 3px solid #d9a13a;
+  border-radius: 6px;
+  color: #ff5a3c;
+  text-align: right;
+  text-shadow: 0 0 14px rgba(255, 70, 40, 0.7);
+}
+.city .meter b {
+  font: 400 62px/0.9 "League Gothic", Impact, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.city .meter i {
+  font: 600 15px/1 "Archivo", sans-serif;
+}
+.city .meter span {
+  grid-column: 1 / -1;
+  font: 600 14px/1.2 "Archivo", sans-serif;
+  color: #ffb39f;
+}
+.city[data-drive] .belt {
+  display: none;
+}
+.city[data-drive]:not([data-mode="file"], [data-mode="scope"]) .helm:not(:empty) {
+  display: block;
+  left: 50%;
+  top: 128px;
+  width: max-content;
+  max-width: min(520px, calc(100% - 420px));
+  margin: 0;
+  padding: 9px 16px;
+  transform: translateX(-50%);
+  background: rgba(8, 22, 24, 0.82);
+  color: var(--cream);
+  font: 500 15px/1.45 "Archivo", sans-serif;
+  text-align: center;
+  animation: city-helm 9s forwards;
+}
+.city[data-drive] .act {
+  z-index: 1;
+  width: max-content;
+}
+.city .helm {
+  z-index: 1;
+}
+@keyframes city-helm {
+  0%,
+  88% {
+    opacity: 1;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.city:not([data-belt="row"])[data-drive]:not([data-mode="file"], [data-mode="scope"]) .meter {
+  top: 118px;
+  right: 12px;
+  bottom: auto;
+  min-width: 104px;
+  padding: 7px 10px 8px;
+  border-width: 2px;
+}
+.city:not([data-belt="row"]) .meter b {
+  font-size: 40px;
+}
+.city[data-belt="column"][data-drive]:not([data-mode="file"], [data-mode="scope"]) .meter {
+  top: 210px;
+}
+.city[data-belt="beside"][data-drive]:not([data-mode="file"], [data-mode="scope"]) .meter {
+  top: 14px;
+  right: calc(max(16px, 2.4vw) + 132px);
+}
+/* little room: the road matters more than its name */
+@media (max-width: 1119px), (pointer: coarse) {
+  .city[data-drive] .place {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .city[data-drive]:not([data-mode="file"], [data-mode="scope"]) .helm:not(:empty) {
+    top: auto;
+    bottom: 244px;
+    left: 16px;
+    max-width: calc(100% - 32px);
+    transform: none;
+    text-align: left;
+  }
+  .city[data-belt="beside"][data-drive] .act {
+    bottom: 16px;
+    max-width: calc(100% - 330px);
+  }
+  .city[data-belt="beside"][data-drive]:not([data-mode="file"], [data-mode="scope"]) .helm:not(:empty) {
+    left: 50%;
+    bottom: 96px;
+    max-width: calc(100% - 330px);
+    transform: translateX(-50%);
+  }
+}
+/* small phones: nothing on top of anything else */
+@media (pointer: coarse) {
+  .city[data-belt="beside"] .act {
+    bottom: 16px;
+    max-width: calc(100% - 330px);
+  }
+  .city[data-belt="beside"]:has(.act.show) .place {
+    visibility: hidden;
+  }
+}
+@media (pointer: coarse) and (max-width: 700px) and (max-height: 700px) {
+  .city .act {
+    left: 16px;
+    max-width: calc(100% - 156px);
+    transform: translateY(24px);
+  }
+  .city .act.show {
+    transform: none;
+  }
+  .city[data-drive] .act {
+    max-width: calc(100% - 32px);
+  }
+  .city .place > span,
+  .city .goal .count {
+    display: none;
+  }
+  .city .goal .what {
+    font-size: 21px;
+  }
+  .city[data-drive]:not([data-mode="file"], [data-mode="scope"]) .helm:not(:empty) {
+    bottom: 231px;
   }
 }

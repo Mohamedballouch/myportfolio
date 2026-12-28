@@ -5,6 +5,7 @@ let ctx = null;
 let out = null;
 let noise = null;
 let rain = null;
+let motor = null;
 
 function boot(C) {
   ctx = C;
@@ -120,6 +121,54 @@ export const sfx = {
     s.connect(f).connect(g).connect(out);
     s.start(t, Math.random());
     s.stop(t + 5.3);
+  },
+  // the taxi: revs and load from 0 to 1, slide for the tyres. Call with null to switch off.
+  engine(revs, load = 0, slide = 0) {
+    if (!ctx || (revs === null && !motor)) return;
+    if (!motor) {
+      const level = ctx.createGain();
+      level.gain.value = 0;
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.Q.value = 1.2;
+      const parts = [["sawtooth", 1, 0.5], ["square", 0.5, 0.5], ["triangle", 2.01, 0.25]].map(([type, by, vol]) => {
+        const o = ctx.createOscillator();
+        o.type = type;
+        const g = ctx.createGain();
+        g.gain.value = vol;
+        o.connect(g).connect(f);
+        o.start();
+        return [o, by];
+      });
+      f.connect(level).connect(out);
+      const s = ctx.createBufferSource();
+      s.buffer = noise;
+      s.loop = true;
+      const band = ctx.createBiquadFilter();
+      band.type = "bandpass";
+      band.frequency.value = 1900;
+      band.Q.value = 0.8;
+      const wet = ctx.createGain();
+      wet.gain.value = 0;
+      s.connect(band).connect(wet).connect(out);
+      s.start();
+      motor = { level, f, parts, wet };
+    }
+    const t = ctx.currentTime;
+    const on = revs !== null && this.on;
+    for (const [o, by] of motor.parts) o.frequency.setTargetAtTime((38 + (revs ?? 0) * 92) * by, t, 0.07);
+    motor.f.frequency.setTargetAtTime(170 + (revs ?? 0) * 420 + load * 260, t, 0.08);
+    motor.level.gain.setTargetAtTime(on ? 0.05 + load * 0.05 : 0, t, on ? 0.08 : 0.2);
+    motor.wet.gain.setTargetAtTime(on ? revs * 0.03 + slide * 0.09 : 0, t, 0.08);
+  },
+  horn(short = false) {
+    if (!this.on) return;
+    for (const d of short ? [0, 0.17] : [0]) for (const f of [392, 494]) tone(f, 0.055, short ? 0.11 : 0.42, "square", f, d);
+  },
+  bump(hard) {
+    if (!this.on) return;
+    tone(92, 0.12 + hard * 0.2, 0.18, "sine", 40);
+    burst(900, 0.7, 0.08 + hard * 0.16, 0.12);
   },
   bell() {
     if (!this.on) return;
