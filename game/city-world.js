@@ -1,5 +1,6 @@
 // The city: a boulevard in Casablanca from the school gate to the sea, built from parts.
 import * as THREE from "three";
+import { MINARET } from "./city-mosque.js";
 import { Batch, BOX, PLANE, CYL, mat4, rand, textures, lettering, paint, weather } from "./city-kit.js";
 import { makeRooms, ROOM } from "./city-rooms.js";
 import { BUSH, arch, makeLife, starLight } from "./city-life.js";
@@ -1082,6 +1083,28 @@ export function buildWorld(scene, texts) {
     floorPool(x, z + 0.9, 5, 5, "#ffcf8a", 0.8, KERB + 0.03);
     block(x - 0.62, x + 0.62, z - 0.62, z + 0.62);
     spots.push({ id: "phone", kind: "phone", pos: new THREE.Vector3(x, 0, z + 1.8), look: new THREE.Vector3(x, 1.6, z), out: new THREE.Vector3(0, 0, 1), light: new THREE.Vector3(x, 2.2, z + 0.8) });
+  }
+
+  // the telescope on the sea wall, turned to the mosque
+  {
+    const x = -2.4;
+    const z = -176.5;
+    const ry = Math.atan2(x - MINARET.x, z - MINARET.z);
+    const back = [Math.sin(ry), Math.cos(ry)];
+    const brass = "#b98a3c";
+    batch.add("metal", CYL, mat4(x, KERB + 0.05, z, 0.3, 0.1, 0.3), "#1d2a2c");
+    batch.add("metal", CYL, mat4(x, KERB + 0.62, z, 0.07, 1.1, 0.07), "#1f5c50");
+    batch.add("metal", CYL, mat4(x, KERB + 1.16, z, 0.12, 0.08, 0.12), brass);
+    batch.add("metal", BOX, mat4(x, KERB + 1.4, z, 0.34, 0.36, 0.42, 0, ry, 0), "#1f5c50");
+    for (const s of [-1, 1]) {
+      const [sx, sz] = [x + back[1] * s * 0.095, z - back[0] * s * 0.095];
+      batch.add("metal", CYL, mat4(sx, KERB + 1.45, sz, 0.075, 0.8, 0.075, Math.PI / 2, ry, 0), brass);
+      batch.add("metal", CYL, mat4(sx + back[0] * 0.42, KERB + 1.45, sz + back[1] * 0.42, 0.058, 0.1, 0.058, Math.PI / 2, ry, 0), "#14191a");
+      batch.add("glow", CYL, mat4(sx - back[0] * 0.4, KERB + 1.45, sz - back[1] * 0.4, 0.062, 0.02, 0.062, Math.PI / 2, ry, 0), "#5a7a74");
+    }
+    floorPool(x, z + 0.9, 3, 2.6, "#ffcf8a", 0.5, KERB + 0.03);
+    block(x - 0.3, x + 0.3, z - 0.3, z + 0.4);
+    spots.push({ id: "mosque", kind: "scope", pos: new THREE.Vector3(x + back[0] * 0.95, 0, z + back[1] * 0.95), look: new THREE.Vector3(x, 1.5, z), out: new THREE.Vector3(back[0], 0, back[1]), light: new THREE.Vector3(x + 0.4, 2.6, z + 1.2) });
   }
 
   const stars = makeLife({ root, batch, pool, floorPool, block, moving, things });

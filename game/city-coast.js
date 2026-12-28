@@ -1,167 +1,10 @@
-// Casablanca itself: the great mosque over the water, the red tram, gulls, a storm far out at sea,
+// Casablanca itself: the red tram, gulls, a storm far out at sea,
 // and what gives a wet street its air: steam from the drains and strings of bulbs overhead.
 import * as THREE from "three";
 import { Batch, BOX, CYL, mat4, paint, rand } from "./city-kit.js";
+import { makeMosque } from "./city-mosque.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-
-/* ---- the minaret, seen across the water ---- */
-const STONE = "#e8d9b8";
-const GREEN = "#1c7f70";
-// woven arches, the way they are carved on Moroccan minarets
-function lattice(g, x, y, w, h, cell, colour, line) {
-  g.save();
-  g.beginPath();
-  g.rect(x, y, w, h);
-  g.clip();
-  g.strokeStyle = colour;
-  g.lineWidth = line;
-  for (let j = -1; j * cell * 0.86 < h + cell; j++)
-    for (let i = -1; i * cell < w + cell; i++) {
-      const cx = x + (i + (j % 2 ? 0.5 : 0)) * cell;
-      const cy = y + j * cell * 0.86;
-      g.beginPath();
-      g.moveTo(cx - cell / 2, cy + cell * 0.86);
-      g.quadraticCurveTo(cx - cell * 0.5, cy + cell * 0.2, cx, cy);
-      g.quadraticCurveTo(cx + cell * 0.5, cy + cell * 0.2, cx + cell / 2, cy + cell * 0.86);
-      g.stroke();
-    }
-  g.restore();
-}
-function arch(g, x, y, w, h) {
-  g.beginPath();
-  g.moveTo(x, y + h);
-  g.lineTo(x, y + w * 0.5);
-  g.arc(x + w / 2, y + w * 0.5, w / 2, Math.PI, 0);
-  g.lineTo(x + w, y + h);
-  g.closePath();
-}
-const shaft = () =>
-  paint(256, 1536, (g, w, h) => {
-    g.fillStyle = STONE;
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = "rgba(80,60,30,.10)";
-    for (let y = 0; y < h; y += 24) g.fillRect(0, y, w, 2);
-    // the green crown
-    g.fillStyle = GREEN;
-    g.fillRect(0, 40, w, 210);
-    lattice(g, 0, 40, w, 210, 32, "#d9efe0", 4);
-    g.fillStyle = STONE;
-    g.fillRect(0, 26, w, 18);
-    g.fillRect(0, 246, w, 14);
-    for (let i = 0; i < 8; i++) {
-      g.fillRect(i * 32 + 4, 0, 24, 30);
-      g.fillStyle = "rgba(30,40,30,.9)";
-      g.fillRect(i * 32 + 28, 0, 8, 24);
-      g.fillStyle = STONE;
-    }
-    // three tall panels, one above the other
-    [[300, 330], [670, 330], [1040, 400]].forEach(([y, l], k) => {
-      g.fillStyle = "#cdb98f";
-      arch(g, 34, y, w - 68, l);
-      g.fill();
-      g.save();
-      arch(g, 46, y + 14, w - 92, l - 22);
-      g.clip();
-      g.fillStyle = k === 1 ? "#e2d2ab" : "#2a8676";
-      g.fillRect(0, y, w, l);
-      lattice(g, 40, y, w - 80, l, 27, k === 1 ? GREEN : "#f0e4c4", 4);
-      g.fillStyle = "#1a2a26";
-      arch(g, w / 2 - 15, y + l * 0.62, 30, l * 0.3);
-      g.fill();
-      g.restore();
-    });
-    g.fillStyle = "#b9a679";
-    g.fillRect(0, 1470, w, 66);
-  }, { repeat: false });
-const hall = () =>
-  paint(1024, 256, (g, w, h) => {
-    g.fillStyle = GREEN;
-    g.fillRect(0, 0, w, 74);
-    g.fillStyle = "rgba(230,245,225,.22)";
-    for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 3, 74);
-    g.fillStyle = STONE;
-    g.fillRect(0, 74, w, h);
-    lattice(g, 0, 78, w, 22, 16, "#2a8676", 3);
-    for (let i = 0; i < 16; i++) {
-      g.fillStyle = "#a98f5c";
-      arch(g, i * 64 + 8, 108, 48, 122);
-      g.fill();
-      g.fillStyle = i % 5 === 2 ? "#5d4a28" : "#ffd892";
-      arch(g, i * 64 + 15, 118, 34, 112);
-      g.fill();
-    }
-    g.fillStyle = "#8f7f59";
-    g.fillRect(0, 230, w, 26);
-  }, { repeat: false });
-
-function makeMosque(root, hour, flash) {
-  // far things would vanish in the fog, so this one carries its own haze
-  const look = (map, tall) =>
-    new THREE.ShaderMaterial({
-      uniforms: { map: { value: map }, hour, flash, tall: { value: tall } },
-      vertexShader: "varying vec2 vUv; varying vec3 n; varying float y; void main(){ vUv = uv; n = normal; vec4 p = modelMatrix * vec4(position,1.); y = p.y; gl_Position = projectionMatrix * viewMatrix * p; }",
-      fragmentShader: `uniform sampler2D map; uniform float hour, flash, tall; varying vec2 vUv; varying vec3 n; varying float y;
-        void main(){
-          vec3 t = texture2D(map, vUv).rgb; float up = clamp(y / tall, 0., 1.);
-          float side = .55 + .45 * max(0., n.z) + .25 * max(0., n.x);
-          vec3 flood = mix(vec3(1.25,.98,.56), vec3(.34,.50,.44), smoothstep(0., .8, up)) * side + vec3(.30,.42,.30) * smoothstep(.82, .9, up);
-          vec3 c = t * mix(flood * .62, vec3(1.0,.58,.40) * (side * .55 + .15), hour);
-          vec3 haze = mix(vec3(.070,.112,.142), vec3(.74,.36,.23), hour);
-          c = mix(c, haze, mix(.30, .34, hour) + (1. - smoothstep(0., .16, up)) * .3);
-          c *= 1. - flash * .55;
-          gl_FragColor = vec4(c, 1.);
-        }`,
-    });
-  const at = new THREE.Vector3(-17, -2, -330);
-  const g = new THREE.Group();
-  g.position.copy(at);
-  const tower = look(shaft(), 74);
-  const low = look(hall(), 74);
-  const add = (geo, m, x, y, z) => {
-    const o = new THREE.Mesh(geo, m);
-    o.position.set(x, y, z);
-    g.add(o);
-    return o;
-  };
-  add(new THREE.BoxGeometry(10.5, 58, 10.5), tower, 0, 29, 0);
-  add(new THREE.BoxGeometry(4.4, 10, 4.4), tower, 0, 63, 0);
-  add(new THREE.ConeGeometry(3.1, 3.6, 4).rotateY(Math.PI / 4), low, 0, 69.8, 0);
-  // three golden balls, large to small
-  const gold = new THREE.MeshBasicMaterial({ color: "#e9b64a", fog: false });
-  add(new THREE.CylinderGeometry(0.16, 0.16, 7, 6), gold, 0, 73.5, 0);
-  [[1.1, 72.4], [0.78, 74.4], [0.5, 75.9]].forEach(([r, y]) => add(new THREE.SphereGeometry(r, 14, 10), gold, 0, y, 0));
-  add(new THREE.BoxGeometry(46, 15, 20), low, -30, 7.5, -8);
-  add(new THREE.BoxGeometry(30, 6, 14), low, -30, 17.6, -8);
-  const quay = look(paint(64, 64, (c) => {
-    c.fillStyle = "#8f8468";
-    c.fillRect(0, 0, 64, 64);
-    c.fillStyle = "#6f664f";
-    for (let y = 0; y < 64; y += 16) c.fillRect(0, y, 64, 4);
-  }, { repeat: false }), 74);
-  add(new THREE.BoxGeometry(84, 5, 34), quay, -26, -0.6, -4);
-  root.add(g);
-
-  // the green light that leaves the top of the minaret at night
-  const from = at.clone().add(new THREE.Vector3(0, 71, 0));
-  const to = new THREE.Vector3(150, 118, -60);
-  const len = from.distanceTo(to);
-  const power = { value: 0 };
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.62, 0.2, len, 8, 1, true).translate(0, len / 2, 0).rotateX(Math.PI / 2),
-    new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { power },
-      vertexShader: "varying float k; varying vec3 vN; varying vec3 vV; void main(){ vec4 p = modelViewMatrix * vec4(position,1.); k = uv.y; vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }",
-      fragmentShader: "uniform float power; varying float k; varying vec3 vN; varying vec3 vV; void main(){ float a = pow(abs(dot(normalize(vN), normalize(vV))), 1.6) * pow(1. - k, 1.5) * power; gl_FragColor = vec4(vec3(.42,1.,.62) * a, a); }",
-    }),
-  );
-  beam.position.copy(from);
-  beam.lookAt(to);
-  beam.renderOrder = 4;
-  root.add(beam);
-  return { gold, power };
-}
 
 /* ---- the tram along the coast ---- */
 export const TRACK = -163.6;
@@ -573,15 +416,14 @@ export function makeCoast(scene, sky, { gulls = 10 } = {}) {
   const root = new THREE.Group();
   scene.add(root);
   const { hour, flash, strike } = sky.u;
-  const mosque = makeMosque(root, hour, flash);
+  const mosque = makeMosque(root, sky);
   const tram = makeTram(root);
   const birds = makeGulls(root, gulls);
   const storm = makeStorm(root, flash, strike.value);
   const steam = makeSteam(root);
   const bulbs = makeBulbs(root);
-  const goldN = new THREE.Color("#9a8a4e");
-  const goldD = new THREE.Color("#ffcf7a");
   return {
+    mosque,
     tram,
     birds,
     storm,
@@ -589,8 +431,7 @@ export function makeCoast(scene, sky, { gulls = 10 } = {}) {
     // s: { you, eye, storm: may it strike now, sfx }
     step(dt, clock, s) {
       const h = hour.value;
-      mosque.power.value = (1 - h) * 0.85;
-      mosque.gold.color.lerpColors(goldN, goldD, h);
+      mosque.step(dt, s.roof, s.calm);
       steam.u.time.value = clock;
       steam.u.dim.value = 1 - h * 0.7;
       bulbs.color.setScalar(3 - h * 1.9);

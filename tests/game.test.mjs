@@ -268,3 +268,11 @@ test("every stretch of the walk has a real street, and every street has its plat
     if (arabic) assert.match(arabic, /^[\u0600-\u06ff ]+$/);
   }
 });
+
+test("the telescope has words for every stop and never goes inside the mosque", async () => {
+  const { STOPS, clearOf } = await import("../game/city-mosque.js");
+  for (const lang of languages) assert.equal(words[lang].scope.stops.length, STOPS.length);
+  // the furthest corner of the hall is 84 from the minaret, and its roof is 24 high
+  for (let high = 0; high <= 96; high++) assert.ok(clearOf(0, high) >= (high < 24 ? 76 : 50), `${high}`);
+  assert.equal(STOPS.filter((s) => s.roof).length, 1);
+});

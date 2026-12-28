@@ -116,7 +116,7 @@
 }
 .city[data-mode="title"] :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run),
 .city:not([data-mode="title"]) .front,
-.city[data-mode="file"] :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run) {
+.city:is([data-mode="file"], [data-mode="scope"]) :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -155,8 +155,8 @@
   bottom: 0;
   transform: translateY(101%);
 }
-.city:is([data-mode="file"], .arrive) .bars::before,
-.city:is([data-mode="file"], .arrive) .bars::after {
+.city:is([data-mode="file"], [data-mode="scope"], .arrive) .bars::before,
+.city:is([data-mode="file"], [data-mode="scope"], .arrive) .bars::after {
   transform: none;
 }
 .city .black {
@@ -729,6 +729,78 @@
 .city .place span {
   font-size: 18px;
 }
+/* through the telescope */
+.city .scope:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  left: max(16px, 4vw);
+  bottom: calc(8.5% + 28px);
+  width: min(430px, 40%);
+  text-shadow: 0 1px 12px rgba(4, 12, 12, 0.95), 0 0 3px rgba(4, 12, 12, 0.8);
+  pointer-events: none;
+}
+.city .scope::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -8vw;
+  top: -60vh;
+  bottom: -30vh;
+  width: 62vw;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.66) 20%, rgba(0, 0, 0, 0.4) 58%, rgba(0, 0, 0, 0));
+}
+.city .scope h2 {
+  margin: 0;
+  font: 400 clamp(42px, 4.6vw, 66px) / 0.95 "League Gothic", Impact, sans-serif;
+  outline: none;
+}
+.city .scope bdi {
+  display: block;
+  margin-top: 8px;
+  text-align: left;
+  font: 500 24px / 1.3 "Reem Kufi", sans-serif;
+  color: #ffd98a;
+}
+.city .scope bdi:empty {
+  display: none;
+}
+.city .scope .about {
+  margin: 12px 0 0;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.city .scope .turn {
+  margin: 8px 0 0;
+  font-size: 15px;
+  opacity: 0.86;
+}
+.city .scope .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: max-content;
+  max-width: min(100vw - 32px, 640px);
+  margin-top: 18px;
+}
+.city .scope button {
+  pointer-events: auto;
+  min-height: 46px;
+  padding: 8px 16px;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 16px;
+  text-shadow: none;
+}
+.city .scope .hot {
+  background: var(--red);
+  color: #fff6e2;
+}
+.city .scope .hot i {
+  margin-right: 10px;
+  font-style: normal;
+  opacity: 0.85;
+}
 .city .pin {
   left: 0;
   top: 0;
@@ -892,10 +964,10 @@
 }
 
 /* the object from the window, held up to the light */
-.city[data-mode="file"] .view canvas {
+.city:is([data-mode="file"], [data-mode="scope"]) .view canvas {
   cursor: grab;
 }
-.city[data-mode="file"] .view canvas:active {
+.city:is([data-mode="file"], [data-mode="scope"]) .view canvas:active {
   cursor: grabbing;
 }
 .city .hold:not([hidden]) {
@@ -1475,5 +1547,54 @@
   .city *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+@media (max-width: 860px) and (min-height: 481px) {
+  .city .scope:not([hidden]) {
+    left: 16px;
+    right: 16px;
+    bottom: calc(8.5% + 12px);
+    width: auto;
+  }
+  .city .scope::before {
+    inset: -70px -16px -14vh;
+    width: auto;
+    background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.78) 34%);
+  }
+  .city .scope button {
+    padding-inline: 12px;
+  }
+  .city .scope .row {
+    gap: 8px;
+  }
+}
+@media (max-height: 480px) {
+  .city .scope:not([hidden]) {
+    bottom: calc(8.5% + 8px);
+    width: min(400px, 52%);
+  }
+  .city .scope h2 {
+    font-size: 34px;
+  }
+  .city .scope bdi {
+    margin-top: 2px;
+    font-size: 18px;
+  }
+  .city .scope .about {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .city .scope .turn {
+    display: none;
+  }
+  .city .scope .row {
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .city .scope button {
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 15px;
   }
 }

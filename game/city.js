@@ -29,6 +29,7 @@ import { cat, passer } from "./city-people.js";
 import { car, carsWet } from "./city-car.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
 import { makeCoast } from "./city-coast.js";
+import { MINARET, STOPS, clearOf } from "./city-mosque.js";
 import { Lens } from "./city-lens.js";
 import { makeProbes } from "./city-probes.js";
 
@@ -64,6 +65,7 @@ const HTML = `
 <div class="card" hidden role="dialog"><div class="in"></div></div>
 <div class="trove" hidden role="dialog"><div class="in"></div></div>
 <div class="found" role="status"></div>
+<div class="scope" hidden role="dialog"><header><h2 tabindex="-1"></h2><bdi lang="ar"></bdi></header><p class="about" aria-live="polite"></p><p class="turn"></p><div class="row"><button type="button" class="hot" data-do="stop"><i aria-hidden="true"></i><span></span></button><button type="button" data-do="hours"></button><button type="button" data-do="close"></button></div></div>
 <div class="black" aria-hidden="true"></div>
 <p class="hint"></p>`;
 
@@ -88,7 +90,7 @@ async function build(root, shell, lang) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   let w = words[lang];
   await Promise.race([
-    Promise.all([document.fonts.load("700 100px 'League Gothic'", "INPT"), document.fonts.load("600 100px 'Reem Kufi'", `مقهى بقالة أتاي سينما ريالطو السوق المركزي الدار البيضاء ${Object.values(STREETS).map((s) => s[1] ?? "").join(" ")}`)]),
+    Promise.all([document.fonts.load("700 100px 'League Gothic'", "INPT"), document.fonts.load("600 100px 'Reem Kufi'", `مقهى بقالة أتاي سينما ريالطو السوق المركزي الدار البيضاء مسجد الحسن الثاني ${Object.values(STREETS).map((s) => s[1] ?? "").join(" ")}`)]),
     new Promise((r) => setTimeout(r, 3000)),
   ]);
   const touch = matchMedia("(pointer: coarse)").matches;
@@ -101,7 +103,7 @@ async function build(root, shell, lang) {
   view.append(renderer.domElement);
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2("#14262f", 0.0125);
-  const cam = new THREE.PerspectiveCamera(52, 1, 0.12, 900);
+  const cam = new THREE.PerspectiveCamera(52, 1, 0.12, 2000);
 
   // three grades of picture; the game drops a grade by itself when a device struggles
   const GRADES = [
@@ -264,7 +266,7 @@ async function build(root, shell, lang) {
   }
 
   /* ---- state ---- */
-  let mode = "title"; // title, play, file
+  let mode = "title"; // title, play, file, scope
   let clock = 0;
   let hour = 0;
   let near = null;
@@ -286,6 +288,8 @@ async function build(root, shell, lang) {
   const nameOf = (s) => (s.kind === "case" ? projectTitle(s.id, lang) : (w.names[s.id] ?? s.id));
   const nextCase = () => ORDER.map((id) => spots.find((s) => s.id === id)).find((s) => !seen.has(s.id)) ?? spots.find((s) => s.id === "phone");
   let goal = nextCase();
+  // the telescope: which stop, how far the visitor has turned from it, and where the eye is on its way there
+  const scope = { stop: 0, hour: 1, yaw: 0, up: 0, at: null, aim: new THREE.Vector3() };
 
   const { blocked, pathTo } = makePaths(world.colliders);
   // how far the camera can pull back before it meets a wall
@@ -517,12 +521,50 @@ async function build(root, shell, lang) {
     flight = -1;
     root.classList.remove("arrive");
   };
+  // through the telescope: over the water and round the mosque, always outside its walls
+  function glide(dt, snap) {
+    const s = STOPS[scope.stop];
+    for (const [k, by] of [["ArrowLeft", -1], ["ArrowRight", 1]]) if (keys.has(k)) scope.yaw += by * dt * 0.7;
+    for (const [k, by] of [["ArrowDown", -1], ["ArrowUp", 1]]) if (keys.has(k)) scope.up += by * dt * 26;
+    if (!calm.matches && !drag) scope.yaw += dt * 0.012;
+    const slim = cam.aspect < 0.9;
+    const high = clamp(s.high + scope.up, 3, 96);
+    scope.up = high - s.high;
+    const turn = s.turn + scope.yaw;
+    // the town stands along the coast to the west, so stay on this side of it
+    const far = clearOf(Math.min(s.far * (slim ? 1.6 : 1), 210 - 72 * smooth(-0.1, 0.5, -Math.sin(turn))), high);
+    if (!scope.at || snap || calm.matches) scope.at = { turn, far, high, ...(!scope.at && !snap && !calm.matches ? { turn: Math.atan2(eye.x - MINARET.x, eye.z - MINARET.z), far: Math.hypot(eye.x - MINARET.x, eye.z - MINARET.z), high: eye.y } : {}) };
+    const p = scope.at;
+    p.turn = damp(p.turn, turn, drag ? 6 : 1.5, dt);
+    p.high = damp(p.high, high, drag ? 6 : 1.5, dt);
+    p.far = damp(p.far, far, 1.5, dt);
+    const safe = Math.max(p.far, clearOf(0, p.high));
+    eye.set(MINARET.x + Math.sin(p.turn) * safe, p.high, MINARET.z + Math.cos(p.turn) * safe);
+    // the words stand on the left, or underneath on a phone, so the building moves the other way
+    const side = slim ? 0 : cam.aspect > 1.2 ? 0.2 : 0.1;
+    wantAim.copy(MINARET).add(v3.fromArray(s.aim));
+    const reach = eye.distanceTo(wantAim);
+    wantAim.x -= Math.cos(p.turn) * reach * side;
+    wantAim.z += Math.sin(p.turn) * reach * side;
+    if (slim) wantAim.y -= reach * 0.2;
+    aim.lerp(wantAim, snap || calm.matches ? 1 : 1 - Math.exp(-dt * 2.2));
+    const f = slim ? 60 : 50;
+    fov += (f - fov) * (snap ? 1 : 1 - Math.exp(-dt * 3));
+    cam.position.copy(eye);
+    cam.lookAt(aim);
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
+    lens.blur = damp(lens.blur, 0, snap ? 60 : 3, snap ? 1 : dt);
+    lens.shade = GRADES[grade].shade;
+  }
+  const v3 = new THREE.Vector3();
   const wantEye = new THREE.Vector3();
   const wantAim = new THREE.Vector3();
   function shoot(dt, snap = false) {
     let k = 6;
     let f = 52;
     const slim = cam.aspect < 0.9;
+    if (mode === "scope") return glide(dt, snap);
     if (mode === "title") {
       const s = Math.sin(clock * 0.09);
       wantEye.set(-0.9 + s * 0.5, 0.42, 2.9 - Math.cos(clock * 0.07) * 0.4);
@@ -626,7 +668,7 @@ async function build(root, shell, lang) {
   const keyN = new THREE.Color("#b3cee6");
   const keyD = new THREE.Color("#ffb074");
   const flashC = new THREE.Color("#cfe6f2");
-  const cues = { you, eye, storm: false, bell: () => sfx.bell(), cry: () => sfx.gulls() };
+  const cues = { you, eye, storm: false, roof: false, calm: false, bell: () => sfx.bell(), cry: () => sfx.gulls() };
   let thunder = 0;
   const hear = (what) => mode === "play" && flight < 0 && sfx[what]();
   const order = world.lamps.map((p) => ({ p, d: 0 }));
@@ -640,7 +682,7 @@ async function build(root, shell, lang) {
       m.material.rotation = Math.sin(clock * 0.04 + d.z) * 0.06;
     }
     const z = mode === "title" ? 0 : you.z;
-    hour = set ?? damp(hour, smooth(-138, -164, z), 1.2, dt);
+    hour = set ?? damp(hour, mode === "scope" ? scope.hour : smooth(-138, -164, z), 1.2, dt);
     sky.u.hour.value = hour;
     sky.u.time.value = clock;
     sea.u.time.value = clock;
@@ -652,7 +694,9 @@ async function build(root, shell, lang) {
     key.color.lerpColors(keyN, keyD, hour);
     key.intensity = 1.7 + hour * 1.5;
     // one soft flash, never while someone reads, never with reduced motion
-    cues.storm = !calm.matches && mode !== "file" && !sight && $(".cases").hidden && $(".card").hidden && $(".trove").hidden;
+    cues.roof = mode === "scope" && Boolean(STOPS[scope.stop].roof);
+    cues.calm = calm.matches;
+    cues.storm = !calm.matches && mode !== "file" && mode !== "scope" && !sight && $(".cases").hidden && $(".card").hidden && $(".trove").hidden;
     coast.steam.mesh.visible = grade > 0;
     if (coast.step(dt, clock, cues)) thunder = clock + 1.7;
     if (thunder && clock > thunder) {
@@ -681,7 +725,7 @@ async function build(root, shell, lang) {
     for (const n of world.neons) n.mat.color.setScalar(n.base * (1 - hour * 0.45) * (n.flicker && Math.sin(clock * 37 + n.seed) + Math.sin(clock * 11.3 + n.seed * 2) > 2 - n.flicker * 2.4 ? 0.35 : 1));
     rain.u.time.value = clock;
     rain.u.cam.value.copy(eye);
-    rain.u.amount.value = 1 - smooth(0.05, 0.6, hour);
+    rain.u.amount.value = mode === "scope" ? 0 : 1 - smooth(0.05, 0.6, hour); // it stays dry out there
     rain.mesh.visible = rain.u.amount.value > 0.02;
     mirror.u.time.value = clock;
     drops.u.time.value = clock;
@@ -738,7 +782,7 @@ async function build(root, shell, lang) {
     act.classList.toggle("show", Boolean(near) && !route.length);
     if (near && act.dataset.id !== near.id) {
       act.dataset.id = near.id;
-      act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "phone" ? w.answer : near.kind === "find" ? w.pickUp(w.finds[near.id].name) : w.lookInside(nameOf(near));
+      act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "phone" ? w.answer : near.kind === "scope" ? w.scope.look : near.kind === "find" ? w.pickUp(w.finds[near.id].name) : w.lookInside(nameOf(near));
     }
     const p = $(".pin");
     v.copy(goal.look).setY(goal.kind === "phone" ? 3.5 : 4);
@@ -861,6 +905,7 @@ async function build(root, shell, lang) {
     $(".cases").setAttribute("aria-label", w.list);
     renderer.domElement.setAttribute("aria-label", w.canvas);
     delete $(".act").dataset.id;
+    fillScope();
     if (zone >= 0) nameZone();
     lead();
   }
@@ -943,6 +988,7 @@ async function build(root, shell, lang) {
   }
   function open(s) {
     if (s.kind === "find") return pick(s);
+    if (s.kind === "scope") return lookOut();
     finds.stow();
     land();
     current = s;
@@ -970,6 +1016,7 @@ async function build(root, shell, lang) {
     h.focus({ preventScroll: true });
   }
   function close() {
+    if (mode === "scope") return lookBack();
     if (mode !== "file") return;
     $(".file").hidden = $(".hold").hidden = true;
     mode = "play";
@@ -981,6 +1028,65 @@ async function build(root, shell, lang) {
     renderer.domElement.focus({ preventScroll: true });
   }
   let cutting = 0;
+
+  /* ---- the telescope on the sea wall ---- */
+  function fillScope() {
+    const [name, about] = w.scope.stops[scope.stop];
+    const c = $(".scope");
+    c.setAttribute("aria-label", w.names.mosque);
+    c.querySelector("h2").textContent = name;
+    c.querySelector("bdi").textContent = scope.stop ? "" : w.scope.arabic;
+    c.querySelector(".about").textContent = about;
+    c.querySelector(".turn").textContent = touch ? w.scope.drag : w.scope.turn;
+    c.querySelector('[data-do="stop"] i').textContent = `${scope.stop + 1}/${STOPS.length}`;
+    c.querySelector('[data-do="stop"] span').textContent = scope.stop === STOPS.length - 1 ? w.scope.again : w.scope.next;
+    c.querySelector('[data-do="hours"]').textContent = scope.hour ? w.scope.night : w.scope.dawn;
+    c.querySelector('[data-do="close"]').textContent = w.scope.back;
+  }
+  function goStop(i) {
+    scope.stop = i % STOPS.length;
+    scope.hour = STOPS[scope.stop].hour;
+    // the short way round from wherever the visitor has turned to
+    if (scope.at) scope.at.turn -= Math.round((scope.at.turn - STOPS[scope.stop].turn) / (Math.PI * 2)) * Math.PI * 2;
+    scope.yaw = scope.up = 0;
+    fillScope();
+  }
+  function lookOut() {
+    finds.stow();
+    land();
+    current = null;
+    route = [];
+    after = null;
+    keys.clear();
+    stick.x = stick.y = 0;
+    you.yaw = Math.atan2(MINARET.x - you.x, MINARET.z - you.z);
+    if (sight) setSight(false);
+    mode = "scope";
+    root.dataset.mode = "scope";
+    scope.at = null;
+    goStop(0);
+    $(".scope").hidden = false;
+    sfx.clunk();
+    $(".scope h2").focus({ preventScroll: true });
+  }
+  // a cut to black, and back beside the telescope
+  function lookBack() {
+    clearTimeout(cutting);
+    $(".scope").hidden = true;
+    root.classList.add("dark-cut");
+    cutting = setTimeout(() => {
+      mode = "play";
+      root.dataset.mode = "play";
+      keys.clear();
+      look.yaw = 0.12;
+      look.pitch = 0.1;
+      look.idle = 0;
+      hour = smooth(-138, -164, you.z);
+      shoot(0.016, true);
+      root.classList.remove("dark-cut");
+      renderer.domElement.focus({ preventScroll: true });
+    }, calm.matches ? 0 : 430);
+  }
   // a cut to black, then you are a few steps from the door
   function travel(s, thenOpen = true) {
     clearTimeout(cutting);
@@ -993,10 +1099,11 @@ async function build(root, shell, lang) {
       current = null;
       mode = "play";
       root.dataset.mode = "play";
-      const along = s.kind === "phone" ? 0 : s.id === "lantern" ? 0.6 : 3.4;
-      you.x = s.pos.x + (s.kind === "phone" ? 0.6 : 0);
-      you.z = s.pos.z + (s.kind === "phone" ? 5 : along);
-      if (s.kind !== "phone") you.x = Math.sign(s.pos.x) * 7.4;
+      const sea = s.kind === "phone" || s.kind === "scope";
+      const along = s.id === "lantern" ? 0.6 : 3.4;
+      you.x = s.pos.x + (sea ? 0.6 : 0);
+      you.z = s.pos.z + (sea ? 5 : along);
+      if (!sea) you.x = Math.sign(s.pos.x) * 7.4;
       you.yaw = Math.PI;
       you.speed = 0;
       kitty.x = you.x - Math.sign(you.x) * 0.8;
@@ -1067,7 +1174,7 @@ async function build(root, shell, lang) {
       ...traffic.filter((k) => k.root.visible).map((k) => ({ kind: k.taxi ? "taxi" : "car", at: at(k.root), size: box(k.root) })),
       { kind: "cat", at: at(puss.root), size: [0.34, 0.42, 0.44] },
       { kind: "tram", at: [coast.tram.t.x, 0.1, -163.6], size: [26, 3.4, 2.6] },
-      ...spots.map((s) => ({ kind: "case", at: [s.look.x, KERB, s.look.z], size: s.kind === "phone" ? [1.2, 2.7, 1.2] : s.wide ? [1, 5.4, 3] : [1, 3.1, 3], name: nameOf(s) })),
+      ...spots.filter((s) => s.kind !== "scope").map((s) => ({ kind: "case", at: [s.look.x, KERB, s.look.z], size: s.kind === "phone" ? [1.2, 2.7, 1.2] : s.wide ? [1, 5.4, 3] : [1, 3.1, 3], name: nameOf(s) })),
     ];
     drawSight(marks, list, { cam, from: you, reach, W, H, ratio: marksRatio, names: w.kinds, max: W < 700 ? 8 : 14, keep: keepClear });
   }
@@ -1158,7 +1265,7 @@ async function build(root, shell, lang) {
       c.scrollTop = 0;
       sfx.paper();
       c.querySelector(tool ? "[aria-pressed=true]" : "h2").focus({ preventScroll: true });
-    } else (mode === "file" ? $(".file h2") : renderer.domElement).focus({ preventScroll: true });
+    } else (mode === "file" ? $(".file h2") : mode === "scope" ? $(".scope h2") : renderer.domElement).focus({ preventScroll: true });
   }
   const tieAgain = () => {
     tie($(".board"));
@@ -1198,7 +1305,10 @@ async function build(root, shell, lang) {
       sfx.clunk();
       return trace(thread === tool ? null : tool);
     }
-    ({ start: begin, sight: () => setSight(), torch: () => setTorch(), card: takeCard, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
+    ({ start: begin, sight: () => setSight(), torch: () => setTorch(), card: takeCard, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, stop: () => goStop(scope.stop + 1), hours: () => {
+      scope.hour = 1 - scope.hour;
+      fillScope();
+    }, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
   });
   function keydown(e) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -1228,6 +1338,13 @@ async function build(root, shell, lang) {
       }
       return;
     }
+    if (mode === "scope") {
+      if (/^Arrow/.test(k)) {
+        e.preventDefault();
+        keys.add(k);
+      }
+      return;
+    }
     if (mode !== "play") return;
     if ((k === "e" || k === "Enter") && near && !(k === "Enter" && e.target.closest("button, a"))) {
       e.preventDefault();
@@ -1250,6 +1367,13 @@ async function build(root, shell, lang) {
     if (!drag || drag.id !== e.pointerId) return;
     if (mode === "file") {
       turnBy((e.clientX - drag.x) * 0.011, (e.clientY - drag.y) * 0.006);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      return;
+    }
+    if (mode === "scope") {
+      scope.yaw -= (e.clientX - drag.x) * 0.0052;
+      scope.up += (e.clientY - drag.y) * 0.16;
       drag.x = e.clientX;
       drag.y = e.clientY;
       return;
@@ -1366,7 +1490,7 @@ async function build(root, shell, lang) {
     draw();
     frames++;
     // not while something is being read or flown through, and not counted as a slow frame
-    if (views.length && frames % 24 === 0 && flight < 0 && mode !== "file") {
+    if (views.length && frames % 24 === 0 && flight < 0 && mode !== "file" && mode !== "scope") {
       reflect();
       last = performance.now();
     }

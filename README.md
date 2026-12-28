@@ -22,7 +22,9 @@ A portfolio that opens as a small third-person detective game in 3D. The visitor
 - **Music** is played live by the page once sound is on: bass, brushes and an oud. It is muffled in the street, clear when a door is open, and changes key at sunrise.
 - **Objects** in the windows come out when their case is opened. Drag, use the left and right arrows, or press T to turn them over: the label on the back lists the tools from `content.js`.
 - **Postcard** (P) turns the current view into a picture to save. It is drawn on the visitor’s own device and sent nowhere.
-- The boulevard ends at the coast: the great mosque across the water, a tram that stops for the visitor, gulls that fly off, and lightning far out at sea. The lightning is one soft flash at least fifteen seconds apart, never while a case is open, and off with reduced motion.
+- The Hassan II Mosque stands across the water, built in metres from its real measurements and outlines: a hall of 200 by 100, a minaret of 210 with one corner to the front, the arcaded forecourt and the school. At night it is floodlit, the sea gives the light back and the green laser shines. The minaret closes the view down the whole boulevard
+- A telescope on the sea wall flies the visitor over to it. Four stops, one fact at each, at sunrise or at night: the whole of it, the minaret, the roof sliding open, the green light. Drag or arrow keys to move around it; the camera never enters a wall
+- The boulevard ends at the coast: a tram that stops for the visitor, gulls that fly off, and lightning far out at sea. The lightning is one soft flash at least fifteen seconds apart, never while a case is open, and off with reduced motion.
 - English/French and light/dark preferences persist locally. The lettering on the windows changes language too.
 - The city loads after the page is readable; a still picture and the opening text stay up until it is ready.
 - The picture gets simpler by itself when a device struggles, and the game pauses when it is off screen.
@@ -57,7 +59,8 @@ Vite generates the production site in `dist/`. Relative asset URLs support both 
 | `translations.js`            | Page copy in English and French, including the game’s title and opening line     |
 | `game/city.js`               | The game: walking, camera, light, screen elements, opening cases                 |
 | `game/city-world.js`         | The boulevard, its houses, signs, windows and props                              |
-| `game/city-coast.js`         | The mosque, the tram, gulls, lightning, steam and the strings of bulbs           |
+| `game/city-mosque.js`        | The Hassan II Mosque, its light, and the four stops of the telescope             |
+| `game/city-coast.js`         | The tram, gulls, lightning, steam and the strings of bulbs                       |
 | `game/city-things.js`        | The eight objects in the windows, front and back, and how each one moves         |
 | `game/city-life.js`          | The lantern passage, the blue steps, the juice cart, mopeds, café guests         |
 | `game/city-gate.js`          | The old city gate with its star and lanterns, and the flags                      |

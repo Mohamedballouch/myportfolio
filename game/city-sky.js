@@ -1,6 +1,7 @@
 // Sky, sea, rain and wet ground. Everything here follows one number, the hour: 0 is night, 1 is sunrise.
 import * as THREE from "three";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { MINARET } from "./city-mosque.js";
 
 const NOISE = `
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -46,13 +47,14 @@ export function makeSky() {
 }
 
 export function makeSea(sky) {
-  const u = { time: { value: 0 }, hour: sky.u.hour, sun: sky.u.sun, moon: sky.u.moon, flash: sky.u.flash };
+  const u = { time: { value: 0 }, hour: sky.u.hour, sun: sky.u.sun, moon: sky.u.moon, flash: sky.u.flash, tower: { value: MINARET } };
   const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(900, 420, 1, 1).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(6000, 3000, 1, 1).rotateX(-Math.PI / 2),
     new THREE.ShaderMaterial({
       uniforms: u,
       vertexShader: "varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }",
-      fragmentShader: `uniform float time, hour, flash; uniform vec3 sun, moon; varying vec3 w; ${NOISE}
+      fragmentShader: `uniform float time, hour, flash; uniform vec3 sun, moon, tower; varying vec3 w; ${NOISE}
+      float slab(float x, float a, float b, float s){ return smoothstep(a - s, a + s, x) * smoothstep(b + s, b - s, x); }
       void main(){
         vec3 v = normalize(cameraPosition - w); float dist = length(cameraPosition - w);
         vec2 p = w.xz * .22; float e = .08;
@@ -64,13 +66,19 @@ export function makeSea(sky) {
         vec3 c = mix(deep, skyc, f * .85 + .05);
         vec3 r = reflect(-v, n);
         c += mix(vec3(.75,.80,.62) * pow(max(dot(r, moon), 0.), 90.) * 1.4, vec3(2.6,1.3,.55) * pow(max(dot(r, sun), 0.), 70.), hour);
+        // the lit minaret and the long hall beside it, broken up by the swell
+        vec2 to = normalize(tower.xz - cameraPosition.xz); vec3 q = reflect(-v, normalize(vec3(n.x * .5, 1., n.z * .5))); float k = dot(tower.xz - w.xz, to) / max(.02, dot(q.xz, to));
+        if (k > 0.) { vec2 across = vec2(-to.y, to.x); float x = dot(w.xz + q.xz * k - tower.xz, across), y = w.y + q.y * k, blur = 1.5 + k * .02;
+          float hall = dot(vec2(-24.8, -9.), across);
+          vec3 lit = vec3(.95,.66,.32) * slab(x, -6., 6., blur) * slab(y, 0., 78., 3.) + vec3(.62,.42,.19) * slab(x, hall - 30., hall + 30., blur * 2.) * slab(y, 0., 15., 2.);
+          c += lit * (1. - hour) * (.10 + f * .8) * .75; c = mix(c, c * vec3(.62,.60,.66), hour * min(1., lit.r) * .55); }
         c = mix(c, mix(vec3(.090,.135,.165), vec3(.70,.30,.18), hour), smoothstep(60., 330., dist));
         c += flash * vec3(.10,.15,.17) * (.4 + f);
         gl_FragColor = vec4(c, 1.);
       }`,
     }),
   );
-  m.position.set(0, -1.9, -178.4 - 210);
+  m.position.set(0, -1.9, -178.4 - 1500);
   return { mesh: m, u };
 }
 
