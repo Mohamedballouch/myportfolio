@@ -165,6 +165,13 @@ export const sfx = {
     if (!this.on) return;
     for (const d of short ? [0, 0.17] : [0]) for (const f of [392, 494]) tone(f, 0.055, short ? 0.11 : 0.42, "square", f, d);
   },
+  // a firework opening far away: the thump, then the crackle
+  bang(near = 1) {
+    if (!this.on) return;
+    tone(78, 0.16 * near, 0.6, "sine", 34);
+    burst(420, 0.6, 0.12 * near, 0.5, "lowpass");
+    for (let i = 0; i < 5; i++) setTimeout(() => this.on && burst(3400 + i * 350, 1.6, 0.018 * near, 0.09), 520 + i * 95);
+  },
   bump(hard) {
     if (!this.on) return;
     tone(92, 0.12 + hard * 0.2, 0.18, "sine", 40);

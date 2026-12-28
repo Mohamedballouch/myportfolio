@@ -154,7 +154,17 @@ export function makeCab(scene, walls) {
     b.add("glow", ball, mat4(-0.3 + s * 0.028, 1.07, 0.318, 0.011, 0.013, 0.008), "#d8f26a");
   }
   b.add("glow", BOX, mat4(0.3, 0.95, 0.72, 0.34, 0.05, 0.02), "#ffb45e"); // the dials
-  b.build({ cloth: new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color(3, 3, 3), roughness: 0.9 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true }) }, inside);
+  const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color(3, 3, 3), roughness: 0.9 });
+  b.build({ cloth, glow: new THREE.MeshBasicMaterial({ vertexColors: true }) }, inside);
+  // whoever is in the back
+  const guest = new THREE.Group();
+  const q = new Batch(1e9);
+  q.add("cloth", new THREE.CapsuleGeometry(0.16, 0.26, 4, 12), mat4(-0.28, 0.88, -0.52, 1.2, 1, 0.8), "#5f7078");
+  q.add("cloth", ball, mat4(-0.28, 1.21, -0.5, 0.09, 0.115, 0.1), "#c58a60");
+  q.add("cloth", ball, mat4(-0.28, 1.245, -0.535, 0.106, 0.112, 0.104), "#1f120b");
+  q.build({ cloth }, guest);
+  guest.visible = false;
+  inside.add(guest);
   inside.visible = false;
   root.add(inside);
 
@@ -202,7 +212,7 @@ export function makeCab(scene, walls) {
   let glide = null;
 
   return {
-    c, root, spray, box, lamp, ray, front,
+    c, root, guest, spray, box, lamp, ray, front,
     on: false,
     get coming() {
       return Boolean(glide);

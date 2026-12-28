@@ -5,7 +5,7 @@ import { projects } from "../content.js";
 import { escapeHTML, localized } from "../views.js";
 import { words } from "../game/copy.js";
 import { caseHTML, contactHTML, jobHTML, projectTitle } from "../game/cards.js";
-import { experience } from "../content.js";
+import { education, experience, publications } from "../content.js";
 
 const ids = projects.map((p) => p.id);
 const languages = ["en", "fr"];
@@ -310,4 +310,30 @@ test("the taxi keeps to the road, brakes, and never goes through a wall", async 
     assert.ok(Math.hypot(p.x - x, p.z - z) < 14 && (Math.abs(p.x) < 4.2 || p.z < -156));
   }
   for (const lang of languages) assert.ok(words[lang].cab.outAt("X").includes("X"));
+});
+
+test("every passenger gets a true answer, at the door that proves it", async () => {
+  const { FARES, CLOSE } = await import("../game/city-fares.js");
+  const { kerbside } = await import("../game/city-drive.js");
+  const ids = FARES.map((f) => f.id);
+  for (const lang of languages) {
+    const w = words[lang].fares;
+    for (const id of ids) assert.ok(w[id].q.endsWith("?") && w[id].a.length > 20 && w[id].a.length < 170, `${lang} ${id}`);
+    assert.ok(w.count(3).includes(String(FARES.length)));
+  }
+  const job = (name) => experience.find((e) => e.company === name);
+  const en = words.en.fares;
+  // the places are real entries, and so are the years and the numbers
+  for (const f of FARES) assert.ok(job(f.to) || ["inpt", "lab", "phone"].includes(f.to), f.to);
+  assert.ok(en.now.a.includes("Exakis Nelite") && /Feb 2025 – Present/.test(job("Exakis Nelite").dates.en) && en.now.a.includes("February 2025"));
+  assert.match(job("Exakis Nelite").bullets.map((b) => b.en).join(" "), /Microsoft 365/);
+  assert.ok(/Seattle/.test(job("BlackStone Eit").location.en) && /Remote/.test(job("BlackStone Eit").role.en) && job("BlackStone Eit").dates.en === "Dec 2020 – Dec 2023" && /three years/.test(en.abroad.a));
+  assert.match(job("DXC Technology").bullets.map((b) => b.en).join(" "), /insurance.*evaluation/s);
+  assert.ok(publications.length === 3 && /three publications/.test(en.research.a) && /trois publications/.test(words.fr.fares.research.a));
+  assert.ok(education.some((e) => /PhD Candidate/.test(e.title.en) && /INPT/.test(e.school)) && education.some((e) => /Exchange/.test(e.title.en) && /Adana/.test(e.school)));
+  // they stand on the pavement, and the taxi can reach the kerb beside them
+  for (const f of FARES) {
+    assert.ok(Math.abs(f.x) > 5.2 && Math.abs(f.x) < 6.5);
+    assert.ok(Math.abs(kerbside(f.x, f.z).z - f.z) < CLOSE);
+  }
 });

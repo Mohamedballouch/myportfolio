@@ -28,6 +28,7 @@ import { GATE } from "./city-gate.js";
 import { cat, passer } from "./city-people.js";
 import { car, carsWet } from "./city-car.js";
 import { footprint, kerbside, makeCab } from "./city-drive.js";
+import { makeFares, makeFireworks } from "./city-fares.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
 import { makeCoast } from "./city-coast.js";
 import { MINARET, STOPS, clearOf } from "./city-mosque.js";
@@ -52,7 +53,7 @@ const HTML = `
 </div>
 <div class="goal"><span class="tiles"></span><button type="button" data-do="lead"><span class="what"></span><small></small></button><p class="count" role="status"></p></div>
 <canvas class="radar" width="176" height="176" aria-hidden="true"></canvas>
-<div class="meter" hidden><b>0</b><i>km/h</i><span></span></div><p class="helm" role="status"></p>
+<div class="meter" hidden><b>0</b><i>km/h</i><span></span></div><p class="helm" role="status"></p><p class="talk" role="status"></p>
 <div class="belt">${[["board", "open-list", "list", "L"], ["bag", "bag", "bag", "B"], ["torch", "torch", "torch", "F"], ["sight", "sense", "sight", "V"], ["card", "snap", "card", "P"], ["taxi", "hail", "taxi", "T"]].map(([icon, name, act, key]) => `<button type="button" class="${name}" data-do="${act}"${/torch|sense/.test(name) ? ' aria-pressed="false"' : ""}><i>${TOOLS[icon]}</i><span></span><kbd aria-hidden="true">${key}</kbd></button>`).join("")}</div>
 <canvas class="marks" aria-hidden="true"></canvas>
 <p class="caption" role="status"></p>
@@ -288,6 +289,9 @@ async function build(root, shell, lang) {
   const aim = new THREE.Vector3(0.3, 1.5, -8);
   let fov = 52;
   const spots = world.spots;
+  const fares = makeFares(scene, spots);
+  const sparks = makeFireworks(scene);
+  let gala = 0; // the night holds its breath while they burn
   const nameOf = (s) => (s.kind === "case" ? projectTitle(s.id, lang) : (w.names[s.id] ?? s.id));
   const nextCase = () => ORDER.map((id) => spots.find((s) => s.id === id)).find((s) => !seen.has(s.id)) ?? spots.find((s) => s.id === "phone");
   let goal = nextCase();
@@ -375,7 +379,7 @@ async function build(root, shell, lang) {
     torch.shine(lens3, ray, power);
     rain.u.torch.value.set(lens3.x, lens3.y, lens3.z, power);
     rain.u.aim.value.copy(ray);
-    if (!power || clock - trail.when < 0.7) return;
+    if (!power || clock - trail.when < 0.7 || goal === fares.aboard?.to || goal.kind === "fare") return;
     // new chalk for a new case, or when the old line is out of reach
     const far = trail.marks.every(([x, z]) => Math.hypot(x - you.x, z - you.z) > 6);
     if (trail.to === goal && !far) return;
@@ -663,9 +667,50 @@ async function build(root, shell, lang) {
     const dial = $(".meter b");
     const v = String(Math.round(Math.abs(cab.c.speed) * 3.6));
     if (dial.textContent !== v) dial.textContent = v;
-    const way = `${Math.round(cab.c.way)} m`;
-    const long = $(".meter span");
-    if (long.textContent !== way) long.textContent = way;
+    const rides = w.fares.count(fares.done);
+    const tally = $(".meter span");
+    if (tally.textContent !== rides) tally.textContent = rides;
+  }
+
+  /* ---- passengers ---- */
+  let said = { part: "", id: "", until: -1 };
+  function tellRide() {
+    const f = said.id && w.fares[said.id];
+    const lines = { q: () => `<b>${lang === "fr" ? `«\u00a0${esc(f.q)}\u00a0»` : `“${esc(f.q)}”`}</b><span>${esc(w.fares.go(nameOf(fares.items.find((i) => i.id === said.id).to)))}</span>`, a: () => `<b>${esc(f.a)}</b><span>${fares.done === fares.items.length - 1 ? esc(w.fares.last) : ""}</span>`, done: () => `<b>${esc(w.fares.done)}</b>` };
+    $(".talk").innerHTML = lines[said.part]?.() ?? "";
+    root.classList.toggle("talking", Boolean(said.part));
+    root.classList.toggle("gala", sparks.on || said.part === "done");
+  }
+  function say(part = "", id = "", seconds = 11) {
+    said = { part, id, until: clock + seconds };
+    tellRide();
+  }
+  const arrived = (i) => {
+    cab.guest.visible = false;
+    if (fares.done === fares.items.length) sparks.start(calm.matches ? 20 : 28);
+    say("a", i.id);
+    lead();
+    sfx.find();
+  };
+  function rides(dt) {
+    const news = fares.update(dt, clock, cab.c, {
+      driving: cab.on && mode === "play" && !ride.leave,
+      eye,
+      calm: calm.matches,
+      clear: (p) => mode !== "scope" && (mode !== "file" || Math.abs(p.z - current.look.z) > 7.5),
+    });
+    if (news?.type === "in") {
+      cab.guest.visible = true;
+      sfx.door();
+      say("q", news.fare.id, 14);
+      lead();
+    } else if (news) {
+      sfx.clunk();
+      arrived(news.fare);
+    }
+    if (said.part && clock > said.until && mode === "play") said.part === "a" && fares.done === fares.items.length ? say("done", "", 9) : say();
+    sparks.update(dt, { calm: calm.matches, height: H * Math.min(2, window.devicePixelRatio || 1), bang: () => sfx.bang(smooth(-60, -165, you.z) * 0.8 + 0.2) });
+    gala = damp(gala, sparks.on ? 1 : 0, sparks.on ? 1.4 : 0.35, dt);
   }
 
   /* ---- camera ---- */
@@ -772,7 +817,7 @@ async function build(root, shell, lang) {
       const ez = you.z + Math.cos(look.yaw) * cp * dist;
       const s = Math.max(0.5, seesThrough(you.x, you.z, ex, ez));
       wantEye.set(you.x + (ex - you.x) * s, Math.max(0.5, 1.95 + Math.sin(look.pitch) * dist), you.z + (ez - you.z) * s);
-      wantAim.set(you.x - Math.sin(look.yaw) * 3.4, 1.5 - look.pitch * 0.6, you.z - Math.cos(look.yaw) * 3.4);
+      wantAim.set(you.x - Math.sin(look.yaw) * 3.4, 1.5 - look.pitch * 0.6 + gala * 1.7, you.z - Math.cos(look.yaw) * 3.4); // up, when there is something to see
       f = 55 + run * 13;
       k = 11;
     } else {
@@ -855,7 +900,7 @@ async function build(root, shell, lang) {
       m.material.rotation = Math.sin(clock * 0.04 + d.z) * 0.06;
     }
     const z = mode === "title" ? 0 : you.z;
-    hour = set ?? damp(hour, mode === "scope" ? scope.hour : smooth(-138, -164, z), 1.2, dt);
+    hour = set ?? damp(hour, mode === "scope" ? scope.hour : smooth(-138, -164, z) * (1 - gala), gala > 0.02 ? 0.7 : 1.2, dt);
     sky.u.hour.value = hour;
     sky.u.time.value = clock;
     sea.u.time.value = clock;
@@ -898,7 +943,7 @@ async function build(root, shell, lang) {
     for (const n of world.neons) n.mat.color.setScalar(n.base * (1 - hour * 0.45) * (n.flicker && Math.sin(clock * 37 + n.seed) + Math.sin(clock * 11.3 + n.seed * 2) > 2 - n.flicker * 2.4 ? 0.35 : 1));
     rain.u.time.value = clock;
     rain.u.cam.value.copy(eye);
-    rain.u.amount.value = mode === "scope" ? 0 : 1 - smooth(0.05, 0.6, hour); // it stays dry out there
+    rain.u.amount.value = mode === "scope" ? 0 : (1 - smooth(0.05, 0.6, hour)) * (1 - smooth(0, 0.5, gala)); // it stays dry out there
     rain.mesh.visible = rain.u.amount.value > 0.02;
     mirror.u.time.value = clock;
     drops.u.time.value = clock;
@@ -966,6 +1011,7 @@ async function build(root, shell, lang) {
     near = mode === "play" ? [...spots, ...finds.items.filter((i) => i.taken < 0)].filter((s) => Math.hypot(s.pos.x - you.x, s.pos.z - you.z) < (s.kind === "phone" ? 3 : 2.4)).sort((a, b) => a.pos.distanceTo(hero.root.position) - b.pos.distanceTo(hero.root.position))[0] ?? null : null;
     if (cab.on) near = mode === "play" ? { id: "out", kind: "out", to: spots.map((s) => [s, Math.hypot(s.pos.x - you.x, s.pos.z - you.z)]).filter(([, d]) => d < 9).sort((a, b) => a[1] - b[1])[0]?.[0] ?? null } : null;
     else if (!near && mode === "play" && !cab.coming && Math.hypot(cab.c.x - you.x, cab.c.z - you.z) < 5.8) near = ride.spot;
+    if (!near && mode === "play" && !cab.on && !cab.coming && !fares.aboard) near = fares.waiting().find((i) => Math.hypot(i.x - you.x, i.z - you.z) < 2.2) ?? null;
     const act = $(".act");
     act.classList.toggle("show", Boolean(near) && !route.length && !(cab.on && !touch && !near.to && Math.abs(cab.c.speed) > 2));
     if (near?.kind === "out" && act.dataset.id !== `out:${near.to?.id}`) {
@@ -977,7 +1023,7 @@ async function build(root, shell, lang) {
     }
     if (near && near.kind !== "out" && act.dataset.id !== near.id) {
       act.dataset.id = near.id;
-      act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "phone" ? w.answer : near.kind === "scope" ? w.scope.look : near.kind === "find" ? w.pickUp(w.finds[near.id].name) : w.lookInside(nameOf(near));
+      act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "fare" ? w.fares.wave : near.kind === "phone" ? w.answer : near.kind === "scope" ? w.scope.look : near.kind === "find" ? w.pickUp(w.finds[near.id].name) : w.lookInside(nameOf(near));
     }
     const p = $(".pin");
     v.copy(goal.look).setY(goal.kind === "phone" ? 3.5 : 4);
@@ -1022,6 +1068,13 @@ async function build(root, shell, lang) {
       g.arc(s.pos.x, s.pos.z, c || s === goal ? 1.9 : 1.2, 0, 7);
       g.fill();
     }
+    if (!fares.aboard)
+      for (const i of fares.waiting()) {
+        g.fillStyle = "#ff9c3d";
+        g.beginPath();
+        for (const [x, y] of BLIP) g.lineTo(i.x + x * 1.15, i.z + y * 1.15);
+        g.fill();
+      }
     // souvenirs show up once you are close
     g.fillStyle = "#58d6c0";
     for (const i of finds.items) {
@@ -1060,12 +1113,15 @@ async function build(root, shell, lang) {
     $(".place").classList.toggle("show", zoneTimer > 0 && mode === "play");
   }
   function lead() {
-    goal = nextCase();
-    $(".goal .what").textContent = goal.kind === "phone" ? w.goalPhone : nameOf(goal);
-    $(".goal small").textContent = goal.kind === "phone" ? w.leadPhone : w.lead;
+    // a passenger comes first; then the last one, who is waiting back at the start
+    const last = cab.on && fares.waiting().find((i) => i.last);
+    goal = fares.aboard?.to ?? (last || nextCase());
+    const fare = Boolean(fares.aboard || last);
+    $(".goal .what").textContent = goal === last ? w.fares.last : goal.kind === "phone" && !fare ? w.goalPhone : nameOf(goal);
+    $(".goal small").textContent = fares.aboard ? w.fares.lead : goal.kind === "phone" || fare ? w.leadPhone : w.lead;
     $(".count").textContent = w.opened(seen.size);
     const laid = ORDER.map((id) => seen.has(id));
-    $(".goal .tiles").innerHTML = starSVG(laid, ORDER.indexOf(goal.id));
+    $(".goal .tiles").innerHTML = starSVG(laid, fare ? -1 : ORDER.indexOf(goal.id));
     world.progress(laid, bag.size);
   }
   function nameZone() {
@@ -1091,7 +1147,8 @@ async function build(root, shell, lang) {
     }
     $(".keys").innerHTML = w.keys;
     $(".run").textContent = cab.on ? w.cab.horn : w.run;
-    $(".helm").innerHTML = cab.on ? (touch ? w.cab.touch : w.cab.help) : "";
+    $(".helm").innerHTML = cab.on ? `${touch ? w.cab.touch : `${w.cab.help}.`}${fares.done ? "" : ` <span>${w.fares.how}</span>`}` : "";
+    tellRide();
     $(".caption").textContent = sight ? w.sightNote : "";
     $(".card").setAttribute("aria-label", w.cardTitle);
     $(".trove").setAttribute("aria-label", w.bag);
@@ -1187,6 +1244,7 @@ async function build(root, shell, lang) {
     if (s.kind === "scope") return lookOut();
     if (s.kind === "cab") return Math.hypot(s.pos.x - you.x, s.pos.z - you.z) < 2.6 ? getIn() : walkTo(s);
     if (s.kind === "out") return getOut(s.to);
+    if (s.kind === "fare") return taxi();
     finds.stow();
     land();
     current = s;
@@ -1296,7 +1354,10 @@ async function build(root, shell, lang) {
       if (cab.on) {
         // it drops you off
         cab.put(kerbside(s.pos.x, s.pos.z + 3.4));
+        const i = fares.aboard;
+        if (i?.to === s) fares.drop(i, cab.c);
         emptySeat();
+        if (i?.to === s) arrived(i);
       }
       $(".file").hidden = $(".hold").hidden = true;
       current = null;
@@ -1375,6 +1436,7 @@ async function build(root, shell, lang) {
       ...crowd.filter((p) => p.root.visible).map((p) => ({ kind: "person", at: at(p.root), size: p.hooded ? person : [1.1, 2.15, 1.1] })),
       ...still.filter((k) => k.visible).map((k) => ({ kind: "car", at: at(k), size: box(k) })),
       ...traffic.filter((k) => k.root.visible).map((k) => ({ kind: k.taxi ? "taxi" : "car", at: at(k.root), size: box(k.root) })),
+      ...fares.items.filter((i) => i.fig.root.visible).map((i) => ({ kind: "person", at: at(i.fig.root), size: i.fig.hooded ? person : [1.1, 2.15, 1.1] })),
       ...(cab.on || !cab.root.visible ? [] : [{ kind: "taxi", at: at(cab.root), size: box(cab.root) }]),
       { kind: "cat", at: at(puss.root), size: [0.34, 0.42, 0.44] },
       { kind: "tram", at: [coast.tram.t.x, 0.1, -163.6], size: [26, 3.4, 2.6] },
@@ -1648,6 +1710,7 @@ async function build(root, shell, lang) {
     move(dt);
     others(dt);
     rank(dt);
+    rides(dt);
     handle(dt);
     shoot(dt);
     lightUp(dt);

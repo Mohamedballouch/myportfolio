@@ -104,7 +104,8 @@ export function cat(coat) {
 }
 
 /* ---- people going home ---- */
-export function passer(seed) {
+// hail: one arm is free to wave down a taxi
+export function passer(seed, { hail = false } = {}) {
   const r = rand(seed * 71 + 3);
   const mat = cloth();
   const pickOf = (a) => a[Math.floor(r() * a.length)];
@@ -118,9 +119,11 @@ export function passer(seed) {
   root.add(up);
   // every third one wears a djellaba with the hood up, and needs no umbrella
   const hooded = seed % 3 === 0;
+  let sleeve = coat;
   if (hooded) {
     const robe = pickOf(["#8d8272", "#5d4a3a", "#c9bda2", "#3f4a52"]);
     const band = pickOf(["#2c241c", "#e6dcc2"]);
+    sleeve = robe;
     up.add(part(mat, [
       [lathe([[0, 0], [0.29, 0], [0.27, 0.3], [0.21, 0.8], [0.225, 1.02], [0.2, 1.16], [0.1, 1.25], [0, 1.27]], 24), robe, 0, 0.22, 0, 1.02, 1, 0.82],
       [BALL, skin, 0, 1.6, 0.035, 0.086, 0.112, 0.092],
@@ -129,7 +132,7 @@ export function passer(seed) {
       [lathe([[0.17, 0], [0.19, 0.05], [0.13, 0.14], [0.08, 0.16]], 20), robe, 0, 1.4, -0.02, 1, 1, 0.95],
       [BOX, band, 0, 1.0, 0.176, 0.02, 0.86, 0.012, -0.03],
       ...[0, 1, 2, 3, 4, 5].map((k) => [BALL, band, 0, 0.72 + k * 0.12, 0.186, 0.014, 0.014, 0.01]),
-      ...[-1, 1].flatMap((s) => [[lathe([[0.09, 0], [0.075, 0.2], [0.062, 0.44], [0.03, 0.5]], 14), robe, s * 0.235, 0.94, 0.02, 1, 1, 1, 0.1, 0, s * -0.08], [BALL, skin, s * 0.245, 0.92, 0.03, 0.032, 0.05, 0.03]]),
+      ...(hail ? [1] : [-1, 1]).flatMap((s) => [[lathe([[0.09, 0], [0.075, 0.2], [0.062, 0.44], [0.03, 0.5]], 14), robe, s * 0.235, 0.94, 0.02, 1, 1, 1, 0.1, 0, s * -0.08], [BALL, skin, s * 0.245, 0.92, 0.03, 0.032, 0.05, 0.03]]),
       ...(seed % 2 ? [[BOX, "#a3522a", 0.27, 0.62, 0.05, 0.1, 0.34, 0.3], [BOX, "#5b3419", 0.27, 0.84, 0.05, 0.02, 0.18, 0.2]] : []),
     ]));
   }
@@ -139,7 +142,7 @@ export function passer(seed) {
     [BALL, skin, 0, 1.6, 0.01, 0.09, 0.115, 0.1],
     [BALL, hair, 0, 1.635, -0.026, 0.108, 0.118, 0.108],
     [BALL, hair, 0, 1.54, -0.03, 0.095, 0.09, 0.08],
-    [cap(0.05, 0.42, 9), coat, -0.21, 1.16, 0.02, 1, 1, 1, 0.12],
+    ...(hail ? [] : [[cap(0.05, 0.42, 9), coat, -0.21, 1.16, 0.02, 1, 1, 1, 0.12]]),
     [cap(0.05, 0.2, 9), coat, 0.2, 1.26, 0.04, 1, 1, 1, -0.4],
     [cap(0.045, 0.2, 9), coat, 0.17, 1.2, 0.17, 1, 1, 1, -2.2],
     [BALL, skin, 0.15, 1.28, 0.27, 0.035, 0.04, 0.035],
@@ -155,10 +158,30 @@ export function passer(seed) {
     root.add(g);
     return g;
   });
+  let arm = null;
+  if (hail) {
+    const wide = hooded ? 1.35 : 1;
+    arm = new THREE.Group();
+    arm.position.set(hooded ? -0.2 : -0.19, 1.38, 0.01);
+    arm.add(part(mat, [[cap(0.05, 0.22, 9), sleeve, 0, -0.14, 0, wide, 1, wide]]));
+    const fore = new THREE.Group();
+    fore.position.y = -0.29;
+    fore.add(part(mat, [[cap(0.043, 0.18, 9), sleeve, 0, -0.11, 0, wide, 1, wide], [BALL, skin, 0, -0.27, 0.005, 0.034, 0.055, 0.026]]));
+    arm.add(fore);
+    up.add(arm);
+    arm.fore = fore;
+  }
+  let raised = hail ? 1 : 0;
   let ph = r() * 6;
   return {
     root,
     hooded,
+    // up from 0 to 1, t swings it
+    wave(up, t) {
+      raised += (up - raised) * 0.12;
+      arm.rotation.set(-0.12 * raised, 0, -2.55 * raised);
+      arm.fore.rotation.set(0, 0, raised * (-0.35 + Math.sin(t) * 0.4));
+    },
     update(dt, speed) {
       ph += dt * speed * 4.6;
       legs.forEach((l, i) => (l.rotation.x = Math.sin(ph + i * Math.PI) * 0.42));

@@ -1739,6 +1739,7 @@
   .city[data-drive] .act {
     max-width: calc(100% - 32px);
   }
+  .city .helm span,
   .city .place > span,
   .city .goal .count {
     display: none;
@@ -1748,5 +1749,100 @@
   }
   .city[data-drive]:not([data-mode="file"], [data-mode="scope"]) .helm:not(:empty) {
     bottom: 231px;
+  }
+}
+
+@media (min-width: 1120px) {
+  .city[data-drive] .place {
+    max-width: calc(50% - 180px);
+  }
+}
+/* what a passenger asks, and the answer at the door */
+.city .talk {
+  position: absolute;
+  z-index: 1;
+  display: none;
+  margin: 0;
+  left: 50%;
+  top: 124px;
+  width: max-content;
+  max-width: min(600px, calc(100% - 420px));
+  padding: 12px 20px 14px;
+  transform: translateX(-50%);
+  background: rgba(8, 22, 24, 0.86);
+  border-top: 3px solid #ffd21f;
+  text-align: center;
+}
+.city.talking:not([data-mode="title"], [data-mode="file"], [data-mode="scope"]) .talk {
+  display: block;
+}
+.city.talking .helm {
+  display: none !important;
+}
+.city .talk b {
+  display: block;
+  font: 600 21px/1.35 "Archivo", sans-serif;
+  color: #fff0c4;
+  text-wrap: balance;
+}
+.city .talk span {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #a9e6da;
+}
+.city .talk span:empty {
+  display: none;
+}
+@media (min-width: 701px) and (max-width: 1119px) and (pointer: fine) {
+  .city .place {
+    max-width: calc(50% - 172px);
+  }
+}
+/* the sky is busy: speak from below */
+@media (min-width: 701px) and (min-height: 481px) {
+  .city.gala .talk {
+    top: auto;
+    bottom: 92px;
+    max-width: min(520px, calc(100% - 420px));
+  }
+  .city.gala .place {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .city .talk {
+    left: 16px;
+    top: 14px;
+    max-width: calc(100% - 154px);
+    padding: 9px 13px 10px;
+    transform: none;
+    text-align: left;
+  }
+  .city.talking .goal {
+    visibility: hidden;
+  }
+  .city .talk b {
+    font-size: 16px;
+  }
+  .city .talk span {
+    font-size: 14px;
+  }
+}
+@media (max-height: 480px) {
+  .city .talk {
+    left: 16px;
+    top: 12px;
+    max-width: min(440px, calc(100% - 420px));
+    padding: 8px 14px 9px;
+    transform: none;
+    text-align: left;
+  }
+  .city.talking .goal {
+    visibility: hidden;
+  }
+  .city .talk b {
+    font-size: 17px;
   }
 }
