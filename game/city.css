@@ -116,7 +116,7 @@
 }
 .city[data-mode="title"] :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run),
 .city:not([data-mode="title"]) .front,
-.city:is([data-mode="file"], [data-mode="scope"]) :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run) {
+.city:is([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -251,7 +251,7 @@
   filter: drop-shadow(0 4px 10px rgba(4, 12, 12, 0.6));
 }
 
-/* the belt: six tools, each on its own tile */
+/* the belt: seven tools, each on its own tile */
 .city .belt {
   display: grid;
   gap: 6px;
@@ -269,6 +269,9 @@
   min-height: 66px;
   padding: 0;
   background: none;
+}
+.city .belt .query {
+  --tile: #0d6e74;
 }
 .city .belt .bag {
   --tile: #b9462c;
@@ -348,6 +351,7 @@
 }
 .city[data-belt="row"] .belt {
   grid-auto-flow: column;
+  gap: 0;
   right: max(16px, 2.4vw);
   top: auto;
   bottom: 18px;
@@ -357,6 +361,29 @@
   gap: 4px;
   right: 8px;
   top: 116px;
+}
+.city[data-belt="pairs"] .belt .query {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+@container (max-height: 560px) {
+  /* no room for a fourth row: it stands beside the others */
+  .city[data-belt="pairs"] .belt {
+    grid-template-columns: repeat(3, 58px);
+    pointer-events: none;
+  }
+  .city[data-belt="pairs"] .belt button {
+    pointer-events: auto;
+  }
+  .city[data-belt="pairs"] .belt button:nth-child(even) {
+    grid-column: 2;
+  }
+  .city[data-belt="pairs"] .belt button:nth-child(odd) {
+    grid-column: 3;
+  }
+  .city[data-belt="pairs"] .belt button.query:first-child {
+    grid-area: 1 / 1;
+  }
 }
 .city[data-belt="pairs"] .belt button {
   width: 58px;
@@ -1602,13 +1629,254 @@
   }
 }
 
+/* ask the city */
+.city .ask:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  left: max(16px, 2.6vw);
+  top: 24px;
+  max-height: calc(100% - 48px);
+  width: min(430px, 42%);
+  padding: 20px 22px 18px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  background: rgba(6, 18, 20, 0.88);
+  border-top: 3px solid #ffd21f;
+}
+.city .ask header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.city .ask h2 {
+  margin: 0;
+  font: 400 42px / 0.95 "League Gothic", Impact, sans-serif;
+  outline: none;
+}
+.city .ask header button {
+  min-height: 44px;
+  padding: 4px 12px;
+  background: none;
+  color: var(--cream);
+  font-size: 15px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.city .ask input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 52px;
+  margin-top: 10px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--cream);
+  color: var(--ink);
+  font: 500 19px "Archivo", sans-serif;
+  appearance: none;
+}
+.city .ask input::-webkit-search-cancel-button {
+  filter: grayscale(1) brightness(0.4);
+}
+.city .ask input::placeholder {
+  color: #5d5a4c;
+  opacity: 1;
+}
+.city .ask :is(p, ol) {
+  margin: 12px 0 0;
+}
+.city .ask :is(p, ol):empty {
+  display: none;
+}
+.city .ask .tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.city .ask[data-state="found"] .tries {
+  display: none;
+}
+.city .ask .tries button {
+  min-height: 44px;
+  padding: 6px 12px;
+  background: #17383a;
+  color: var(--cream);
+  font-size: 15px;
+  text-align: left;
+}
+.city .ask .tally {
+  font-size: 16px;
+  color: #ffd98a;
+}
+.city .ask .why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+.city .ask .word {
+  display: inline-grid;
+  gap: 3px;
+  font-weight: 600;
+}
+.city .ask .word i {
+  height: 4px;
+  width: calc(12px + 58px * var(--much));
+  background: #ffd21f;
+}
+.city .ask .word.near i {
+  background: repeating-linear-gradient(90deg, #ffd21f 0 5px, transparent 5px 8px);
+}
+.city .ask .word.none {
+  opacity: 0.72;
+  text-decoration: line-through;
+}
+.city .ask .word.none i {
+  visibility: hidden;
+}
+.city .ask ol {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  list-style: none;
+  counter-reset: door;
+}
+.city .ask li {
+  --c: #ffc247;
+  position: relative;
+  padding-left: 42px;
+}
+.city .ask li.off {
+  --c: #9db3aa;
+}
+.city .ask li:not(.off)::before {
+  counter-increment: door;
+  content: counter(door);
+}
+.city .ask li::before,
+.city .tops b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: var(--c);
+  color: #10211f;
+  clip-path: var(--star);
+  font: 700 14px/1 "Archivo", sans-serif;
+}
+.city .ask li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.city .ask li b {
+  font-size: 17px;
+}
+.city .ask li p {
+  margin: 3px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.city .ask li :is(button, a) {
+  display: inline-block;
+  min-height: 44px;
+  padding: 10px 0;
+  box-sizing: border-box;
+  background: none;
+  color: #8fe3d4;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.city :is(.ask, .file) mark {
+  background: #ffd21f;
+  color: #14211f;
+  padding: 0 2px;
+}
+.city .ask .about {
+  font-size: 14px;
+  line-height: 1.45;
+  opacity: 0.84;
+}
+.city .tops b {
+  position: absolute;
+  z-index: 3;
+  left: -19px;
+  top: -19px;
+  width: 38px;
+  height: 38px;
+  font-size: 17px;
+  opacity: 0;
+  pointer-events: none;
+}
+.city .tops b.show {
+  opacity: 1;
+}
+.city .tops b:nth-child(1) {
+  --c: #ff9d1c;
+}
+.city .tops b:nth-child(2) {
+  --c: #35dcbc;
+}
+.city .tops b:nth-child(3) {
+  --c: #86a8ff;
+}
+@media (max-width: 860px) and (min-height: 481px) {
+  .city .ask:not([hidden]) {
+    left: 10px;
+    right: 10px;
+    top: 10px;
+    width: auto;
+    max-height: 62%;
+    padding: 12px 14px 10px;
+  }
+  .city .ask h2 {
+    font-size: 34px;
+  }
+  .city .ask input {
+    margin-top: 6px;
+  }
+  .city .ask :is(p, ol) {
+    margin-top: 10px;
+  }
+  .city .ask[data-state="found"] .about,
+  .city .ask .tries button:nth-child(n + 4) {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .city .ask:not([hidden]) {
+    top: 10px;
+    max-height: calc(100% - 20px);
+    width: min(400px, 52%);
+    padding: 10px 14px;
+  }
+  .city .ask h2 {
+    font-size: 30px;
+  }
+  .city .ask input {
+    height: 44px;
+    margin-top: 4px;
+  }
+  .city .ask .why {
+    display: none;
+  }
+  .city .ask :is(p, ol) {
+    margin-top: 8px;
+  }
+}
+
 /* at the wheel of the taxi */
 .city .meter,
 .city .helm {
   position: absolute;
   display: none;
 }
-.city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="title"]) .meter {
+.city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="title"]) .meter {
   display: grid;
   grid-template-columns: auto auto;
   align-items: baseline;
@@ -1640,7 +1908,7 @@
 .city[data-drive] .belt {
   display: none;
 }
-.city[data-drive]:not([data-mode="file"], [data-mode="scope"]) .helm:not(:empty) {
+.city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .helm:not(:empty) {
   display: block;
   left: 50%;
   top: 128px;
@@ -1673,7 +1941,7 @@
     visibility: hidden;
   }
 }
-.city:not([data-belt="row"])[data-drive]:not([data-mode="file"], [data-mode="scope"]) .meter {
+.city:not([data-belt="row"])[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .meter {
   top: 118px;
   right: 12px;
   bottom: auto;
@@ -1684,10 +1952,10 @@
 .city:not([data-belt="row"]) .meter b {
   font-size: 40px;
 }
-.city[data-belt="column"][data-drive]:not([data-mode="file"], [data-mode="scope"]) .meter {
+.city[data-belt="column"][data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .meter {
   top: 210px;
 }
-.city[data-belt="beside"][data-drive]:not([data-mode="file"], [data-mode="scope"]) .meter {
+.city[data-belt="beside"][data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .meter {
   top: 14px;
   right: calc(max(16px, 2.4vw) + 132px);
 }
@@ -1698,7 +1966,7 @@
   }
 }
 @media (pointer: coarse) {
-  .city[data-drive]:not([data-mode="file"], [data-mode="scope"]) .helm:not(:empty) {
+  .city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .helm:not(:empty) {
     top: auto;
     bottom: 244px;
     left: 16px;
@@ -1710,7 +1978,7 @@
     bottom: 16px;
     max-width: calc(100% - 330px);
   }
-  .city[data-belt="beside"][data-drive]:not([data-mode="file"], [data-mode="scope"]) .helm:not(:empty) {
+  .city[data-belt="beside"][data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .helm:not(:empty) {
     left: 50%;
     bottom: 96px;
     max-width: calc(100% - 330px);
@@ -1747,7 +2015,7 @@
   .city .goal .what {
     font-size: 21px;
   }
-  .city[data-drive]:not([data-mode="file"], [data-mode="scope"]) .helm:not(:empty) {
+  .city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .helm:not(:empty) {
     bottom: 231px;
   }
 }
@@ -1773,7 +2041,7 @@
   border-top: 3px solid #ffd21f;
   text-align: center;
 }
-.city.talking:not([data-mode="title"], [data-mode="file"], [data-mode="scope"]) .talk {
+.city.talking:not([data-mode="title"], [data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .talk {
   display: block;
 }
 .city.talking .helm {

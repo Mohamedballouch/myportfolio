@@ -29,6 +29,8 @@ import { cat, passer } from "./city-people.js";
 import { car, carsWet } from "./city-car.js";
 import { footprint, kerbside, makeCab } from "./city-drive.js";
 import { makeFares, makeFireworks } from "./city-fares.js";
+import { COLOURS, makeBeacons } from "./city-beacons.js";
+import { makeSearch, pieces } from "./search.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
 import { makeCoast } from "./city-coast.js";
 import { MINARET, STOPS, clearOf } from "./city-mosque.js";
@@ -48,13 +50,13 @@ const HTML = `
 <div class="front">
   <h1 id="hero-title"></h1>
   <p class="intro"></p>
-  <div class="menu"><button type="button" data-do="start"></button><button type="button" data-do="list"></button></div>
+  <div class="menu"><button type="button" data-do="start"></button><button type="button" data-do="list"></button><button type="button" data-do="ask"></button></div>
   <p class="keys"></p>
 </div>
 <div class="goal"><span class="tiles"></span><button type="button" data-do="lead"><span class="what"></span><small></small></button><p class="count" role="status"></p></div>
 <canvas class="radar" width="176" height="176" aria-hidden="true"></canvas>
 <div class="meter" hidden><b>0</b><i>km/h</i><span></span></div><p class="helm" role="status"></p><p class="talk" role="status"></p>
-<div class="belt">${[["board", "open-list", "list", "L"], ["bag", "bag", "bag", "B"], ["torch", "torch", "torch", "F"], ["sight", "sense", "sight", "V"], ["card", "snap", "card", "P"], ["taxi", "hail", "taxi", "T"]].map(([icon, name, act, key]) => `<button type="button" class="${name}" data-do="${act}"${/torch|sense/.test(name) ? ' aria-pressed="false"' : ""}><i>${TOOLS[icon]}</i><span></span><kbd aria-hidden="true">${key}</kbd></button>`).join("")}</div>
+<div class="belt">${[["ask", "query", "ask", "/"], ["board", "open-list", "list", "L"], ["bag", "bag", "bag", "B"], ["torch", "torch", "torch", "F"], ["sight", "sense", "sight", "V"], ["card", "snap", "card", "P"], ["taxi", "hail", "taxi", "T"]].map(([icon, name, act, key]) => `<button type="button" class="${name}" data-do="${act}"${/torch|sense/.test(name) ? ' aria-pressed="false"' : ""}><i>${TOOLS[icon]}</i><span></span><kbd aria-hidden="true">${key}</kbd></button>`).join("")}</div>
 <canvas class="marks" aria-hidden="true"></canvas>
 <p class="caption" role="status"></p>
 <div class="place" aria-live="polite"><p class="street"><b></b> <bdi lang="ar"></bdi></p><strong></strong><span></span></div>
@@ -69,6 +71,8 @@ const HTML = `
 <div class="trove" hidden role="dialog"><div class="in"></div></div>
 <div class="found" role="status"></div>
 <div class="scope" hidden role="dialog"><header><h2 tabindex="-1"></h2><bdi lang="ar"></bdi></header><p class="about" aria-live="polite"></p><p class="turn"></p><div class="row"><button type="button" class="hot" data-do="stop"><i aria-hidden="true"></i><span></span></button><button type="button" data-do="hours"></button><button type="button" data-do="close"></button></div></div>
+<div class="tops" aria-hidden="true"><b>1</b><b>2</b><b>3</b></div>
+<form class="ask" hidden role="search"><header><h2 tabindex="-1"></h2><button type="button" data-do="close"></button></header><div class="line"><input type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120"></div><p class="tally" role="status"></p><p class="tries"></p><p class="why"></p><ol></ol><p class="about"></p></form>
 <div class="black" aria-hidden="true"></div>
 <p class="hint"></p>`;
 
@@ -270,7 +274,7 @@ async function build(root, shell, lang) {
   }
 
   /* ---- state ---- */
-  let mode = "title"; // title, play, file, scope
+  let mode = "title"; // title, play, file, scope, ask
   let clock = 0;
   let hour = 0;
   let near = null;
@@ -291,6 +295,11 @@ async function build(root, shell, lang) {
   const spots = world.spots;
   const fares = makeFares(scene, spots);
   const sparks = makeFireworks(scene);
+  const beacons = makeBeacons(scene);
+  const search = makeSearch();
+  let answer = { asked: [], answers: [], total: 0 }; // what the city said last
+  let marked = null; // the words to pick out in the file it led to
+  let high = 0; // 0 in the street, 1 over the roofs
   let gala = 0; // the night holds its breath while they burn
   const nameOf = (s) => (s.kind === "case" ? projectTitle(s.id, lang) : (w.names[s.id] ?? s.id));
   const nextCase = () => ORDER.map((id) => spots.find((s) => s.id === id)).find((s) => !seen.has(s.id)) ?? spots.find((s) => s.id === "phone");
@@ -756,6 +765,33 @@ async function build(root, shell, lang) {
     lens.blur = damp(lens.blur, 0, snap ? 60 : 3, snap ? 1 : dt);
     lens.shade = GRADES[grade].shade;
   }
+  // up over the roofs, always above the middle of the street, where nothing stands in the way
+  function soar(dt, snap) {
+    const slim = cam.aspect < 0.9;
+    const best = answer.answers.find((a) => a.at)?.at;
+    const sway = calm.matches ? 0 : Math.sin(clock * 0.13) * 2.2;
+    if (best) {
+      // far enough back to see every door that answered, unless that would lose the best one
+      const back = Math.min(Math.max(...answer.answers.filter((a) => a.at).map((a) => a.at.pos.z)) - best.pos.z, 34);
+      wantEye.set(sway, 29 + back * 0.35 + (slim ? 6 : 0), best.pos.z + 48 + back + (slim ? 8 : 0));
+      wantAim.set(best.pos.x * 0.55, slim ? 24 : 12, best.pos.z - 4);
+    } else {
+      wantEye.set(sway * 1.6, 60, 62);
+      wantAim.set(0, slim ? 14 : 2, -62);
+    }
+    // the words stand on the left, or on top on a phone, so the street moves the other way
+    if (!slim) wantAim.x -= wantEye.distanceTo(wantAim) * (cam.aspect > 1.2 ? 0.24 : 0.16);
+    const t = snap || calm.matches ? 1 : 1 - Math.exp(-dt * 1.7);
+    eye.lerp(wantEye, t);
+    aim.lerp(wantAim, t);
+    fov += ((slim ? 60 : 50) - fov) * (snap ? 1 : 1 - Math.exp(-dt * 3));
+    cam.position.copy(eye);
+    cam.lookAt(aim);
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
+    lens.blur = damp(lens.blur, 0, snap ? 60 : 3, snap ? 1 : dt);
+    lens.shade = GRADES[grade].shade;
+  }
   const v3 = new THREE.Vector3();
   const wantEye = new THREE.Vector3();
   const wantAim = new THREE.Vector3();
@@ -764,6 +800,7 @@ async function build(root, shell, lang) {
     let f = 52;
     const slim = cam.aspect < 0.9;
     if (mode === "scope") return glide(dt, snap);
+    if (mode === "ask") return soar(dt, snap);
     if (mode === "title") {
       const s = Math.sin(clock * 0.09);
       wantEye.set(-0.9 + s * 0.5, 0.42, 2.9 - Math.cos(clock * 0.07) * 0.4);
@@ -900,12 +937,12 @@ async function build(root, shell, lang) {
       m.material.rotation = Math.sin(clock * 0.04 + d.z) * 0.06;
     }
     const z = mode === "title" ? 0 : you.z;
-    hour = set ?? damp(hour, mode === "scope" ? scope.hour : smooth(-138, -164, z) * (1 - gala), gala > 0.02 ? 0.7 : 1.2, dt);
+    hour = set ?? damp(hour, mode === "scope" ? scope.hour : mode === "ask" ? 0 : smooth(-138, -164, z) * (1 - gala), gala > 0.02 ? 0.7 : 1.2, dt);
     sky.u.hour.value = hour;
     sky.u.time.value = clock;
     sea.u.time.value = clock;
     scene.fog.color.lerpColors(fogN, fogD, hour);
-    scene.fog.density = (0.0125 - hour * 0.0055) * (flight >= 0 ? 0.45 + 0.55 * smooth(0.3, 1, flight) : 1);
+    scene.fog.density = (0.0125 - hour * 0.0055) * (flight >= 0 ? 0.45 + 0.55 * smooth(0.3, 1, flight) : 1 - 0.62 * high);
     hemi.color.lerpColors(hemiN[0], hemiD[0], hour);
     hemi.groundColor.lerpColors(hemiN[1], hemiD[1], hour);
     hemi.intensity = 1.05;
@@ -914,7 +951,7 @@ async function build(root, shell, lang) {
     // one soft flash, never while someone reads, never with reduced motion
     cues.roof = mode === "scope" && Boolean(STOPS[scope.stop].roof);
     cues.calm = calm.matches;
-    cues.storm = !calm.matches && mode !== "file" && mode !== "scope" && !sight && $(".cases").hidden && $(".card").hidden && $(".trove").hidden;
+    cues.storm = !calm.matches && mode !== "file" && mode !== "scope" && mode !== "ask" && !sight && $(".cases").hidden && $(".card").hidden && $(".trove").hidden;
     coast.steam.mesh.visible = grade > 0;
     if (coast.step(dt, clock, cues)) thunder = clock + 1.7;
     if (thunder && clock > thunder) {
@@ -1112,6 +1149,29 @@ async function build(root, shell, lang) {
     zoneTimer -= dt;
     $(".place").classList.toggle("show", zoneTimer > 0 && mode === "play");
   }
+  // the numbers that float in front of the columns
+  function tops() {
+    const on = mode === "ask";
+    const wall = on && cam.aspect >= 0.9 ? $(".ask").offsetLeft + $(".ask").offsetWidth : 0;
+    const taken = [];
+    [...$(".tops").children].forEach((e, i) => {
+      const b = beacons.items[i];
+      let show = on && b.g.visible && !b.leaving;
+      if (show) {
+        v.set(b.g.position.x, Math.min(b.top, 8 + i * 4.5), b.g.position.z).project(cam);
+        let px = ((v.x + 1) / 2) * W;
+        const py = Math.max(wall ? 34 : $(".ask").offsetTop + $(".ask").offsetHeight + 30, ((1 - v.y) / 2) * H);
+        // neighbours on the street stand side by side on the screen
+        for (const [x, y] of taken) if (Math.abs(px - x) < 42 && Math.abs(py - y) < 42) px = x + (px < x ? -42 : 42);
+        show = v.z < 1 && px > wall + 22 && px < W - 22 && py < H - 30;
+        if (show) {
+          taken.push([px, py]);
+          e.style.transform = `translate(${px}px,${py}px)`;
+        }
+      }
+      e.classList.toggle("show", show);
+    });
+  }
   function lead() {
     // a passenger comes first; then the last one, who is waiting back at the start
     const last = cab.on && fares.waiting().find((i) => i.last);
@@ -1138,7 +1198,8 @@ async function build(root, shell, lang) {
     $(".intro").textContent = copy[lang].heroIntro;
     $('.menu [data-do="start"]').textContent = w.start;
     $('.menu [data-do="list"]').textContent = w.list;
-    for (const [name, key, full] of [["open-list", "board", w.list], ["bag", "bag", w.bag], ["torch", "torch", w.torch], ["sense", "sight", w.sight], ["snap", "card", w.card], ["hail", "taxi", w.cab.call]]) {
+    $('.menu [data-do="ask"]').textContent = w.ask.menu;
+    for (const [name, key, full] of [["query", "ask", w.ask.title], ["open-list", "board", w.list], ["bag", "bag", w.bag], ["torch", "torch", w.torch], ["sense", "sight", w.sight], ["snap", "card", w.card], ["hail", "taxi", w.cab.call]]) {
       const b = $(`.${name}`);
       b.querySelector("span").textContent = b.title = w.belt[key];
       b.title = full;
@@ -1159,6 +1220,7 @@ async function build(root, shell, lang) {
     renderer.domElement.setAttribute("aria-label", w.canvas);
     delete $(".act").dataset.id;
     fillScope();
+    fillAsk();
     if (zone >= 0) nameZone();
     lead();
   }
@@ -1230,6 +1292,89 @@ async function build(root, shell, lang) {
     $(".hold p").textContent = !current?.item ? (w.rooms[current?.id] ?? "") : read ? w.onBack(toolsOf(current.id).join(", ")) : w.turn;
   }
 
+  /* ---- ask the city ---- */
+  function fillAsk() {
+    const f = $(".ask");
+    const input = f.querySelector("input");
+    f.setAttribute("aria-label", w.ask.title);
+    f.querySelector("h2").textContent = w.ask.title;
+    f.querySelector('header [data-do="close"]').textContent = w.back;
+    input.placeholder = w.ask.hint;
+    input.setAttribute("aria-label", w.ask.hint);
+    f.querySelector(".about").textContent = w.ask.about(search.size);
+    f.querySelector(".tries").innerHTML = w.ask.tries.map((t) => `<button type="button" data-ask="${esc(t)}">${esc(t)}</button>`).join("");
+    fillAnswers();
+  }
+  function fillAnswers() {
+    const f = $(".ask");
+    const { asked, answers, total } = answer;
+    const blank = !asked.length;
+    f.dataset.state = blank ? "blank" : answers.length ? "found" : "none";
+    f.querySelector(".tally").textContent = blank ? "" : answers.length ? w.ask.tally(total, answers.length) : w.ask.none;
+    const most = Math.max(...asked.map((a) => a.weight), 0.01);
+    f.querySelector(".why").innerHTML = answers.length ? `<span>${w.ask.why}</span> ${asked.map((a) => `<span class="word ${a.how}" title="${esc(w.ask[{ none: "not", near: "near" }[a.how] ?? "exact"])}">${esc(a.word)}<i style="--much:${(a.weight / most).toFixed(2)}"></i></span>`).join(" ")}` : "";
+    const quote = (text, found) => pieces(text, found).map(([t, on]) => (on ? `<mark>${esc(t)}</mark>` : esc(t))).join("");
+    const doors = answers.filter((a) => a.at);
+    f.querySelector("ol").innerHTML = answers
+      .map((a, i) => {
+        const name = a.at ? nameOf(a.at) : w.ask.page[a.anchor];
+        const go = a.at ? `<button type="button" data-visit="${i}" aria-label="${esc(`${w.guide}: ${name}`)}">${w.guide}</button>` : `<a href="#${a.anchor}">${w.ask.below}</a>`;
+        return `<li${a.at ? ` style="--c:${COLOURS[doors.indexOf(a)]}"` : ' class="off"'}><b>${quote(name, a.found)}</b><p>${quote(a.text[lang], a.found)}</p>${go}</li>`;
+      })
+      .join("");
+  }
+  function askCity(question, typing = false) {
+    const r = search.ask(question, { typing });
+    answer = { ...r, answers: r.answers.map((a) => ({ ...a, at: spots.find((s) => s.id === a.spot) ?? null })) };
+    beacons.show(answer.answers.map((a) => a.at && { spot: a.at, share: a.share }).filter(Boolean));
+    fillAnswers();
+    $(".ask").scrollTop = 0;
+    if (!typing && answer.answers.length) sfx.find();
+  }
+  function rise() {
+    if (mode === "title") begin();
+    if (mode !== "play") return;
+    finds.stow();
+    land();
+    current = null;
+    route = [];
+    after = null;
+    keys.clear();
+    stick.x = stick.y = 0;
+    if (sight) setSight(false);
+    mode = "ask";
+    root.dataset.mode = "ask";
+    const f = $(".ask");
+    f.hidden = false;
+    askCity(f.querySelector("input").value, true);
+    sfx.paper();
+    // on a phone the keyboard would hide the view, so it waits for a tap
+    f.querySelector(touch ? "h2" : "input").focus({ preventScroll: true });
+    if (!touch) f.querySelector("input").select();
+  }
+  function comeDown() {
+    $(".ask").hidden = true;
+    beacons.show([]);
+  }
+  $(".ask").addEventListener("submit", (e) => {
+    e.preventDefault();
+    askCity($(".ask input").value);
+    if (touch) $(".ask input").blur();
+  });
+  $(".ask input").addEventListener("input", (e) => askCity(e.target.value, true));
+  // the words that were asked for, picked out in the file
+  function pickOut() {
+    if (!marked || marked.at !== current) return;
+    const walk = document.createTreeWalker($(".file .in"), NodeFilter.SHOW_TEXT, (n) => (n.parentElement.closest("button, svg, figure, a") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
+    const nodes = [];
+    while (walk.nextNode()) nodes.push(walk.currentNode);
+    for (const n of nodes) {
+      const parts = pieces(n.data, marked.found);
+      if (!parts.some(([, on]) => on)) continue;
+      n.replaceWith(...parts.map(([t, on]) => (on ? Object.assign(document.createElement("mark"), { textContent: t }) : t)));
+    }
+  }
+
   /* ---- opening a case ---- */
   function fill() {
     const project = projects.find((p) => p.id === current.id);
@@ -1238,6 +1383,7 @@ async function build(root, shell, lang) {
       : { inpt: schoolHTML, lab: researchHTML, phone: contactHTML }[current.id]?.(lang) ?? jobHTML(current.id, lang);
     const next = current.kind === "phone" ? "" : `<button type="button" class="hot" data-do="next">${nextCase().kind === "phone" ? w.last : w.next}</button>`;
     $(".file .in").innerHTML = `${card}<div class="row"><button type="button" data-do="close">${w.back}</button>${next}</div>`;
+    pickOut();
   }
   function open(s) {
     if (s.kind === "find") return pick(s);
@@ -1272,7 +1418,7 @@ async function build(root, shell, lang) {
     h.focus({ preventScroll: true });
   }
   function close() {
-    if (mode === "scope") return lookBack();
+    if (mode === "scope" || mode === "ask") return lookBack();
     if (mode !== "file") return;
     $(".file").hidden = $(".hold").hidden = true;
     mode = "play";
@@ -1328,14 +1474,19 @@ async function build(root, shell, lang) {
   // a cut to black, and back beside the telescope
   function lookBack() {
     clearTimeout(cutting);
+    const was = mode;
     $(".scope").hidden = true;
+    if (was === "ask") comeDown();
     root.classList.add("dark-cut");
     cutting = setTimeout(() => {
       mode = "play";
       root.dataset.mode = "play";
       keys.clear();
-      look.yaw = 0.12;
-      look.pitch = 0.1;
+      if (was === "scope") {
+        look.yaw = 0.12;
+        look.pitch = 0.1;
+      }
+      high = 0;
       look.idle = 0;
       hour = smooth(-138, -164, you.z);
       shoot(0.016, true);
@@ -1348,6 +1499,8 @@ async function build(root, shell, lang) {
     clearTimeout(cutting);
     land();
     if (!$(".cases").hidden) list(false);
+    if (mode === "ask") comeDown();
+    marked = null;
     root.classList.add("dark-cut");
     cutting = setTimeout(() => {
       coast.tram.leave();
@@ -1361,6 +1514,7 @@ async function build(root, shell, lang) {
       }
       $(".file").hidden = $(".hold").hidden = true;
       current = null;
+      high = 0;
       mode = "play";
       root.dataset.mode = "play";
       const sea = s.kind === "phone" || s.kind === "scope";
@@ -1560,6 +1714,16 @@ async function build(root, shell, lang) {
       begin();
       return travel(spots.find((s) => s.id === b.dataset.go));
     }
+    if (b.dataset.ask) {
+      $(".ask input").value = b.dataset.ask;
+      return askCity(b.dataset.ask);
+    }
+    if (b.dataset.visit) {
+      const a = answer.answers[b.dataset.visit];
+      travel(a.at);
+      marked = { at: a.at, found: a.found };
+      return;
+    }
     if (b.dataset.find) {
       showBag(false);
       const s = finds.items.find((i) => i.id === b.dataset.find);
@@ -1572,7 +1736,7 @@ async function build(root, shell, lang) {
       sfx.clunk();
       return trace(thread === tool ? null : tool);
     }
-    ({ start: begin, sight: () => setSight(), torch: () => setTorch(), card: takeCard, taxi, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, stop: () => goStop(scope.stop + 1), hours: () => {
+    ({ start: begin, ask: rise, sight: () => setSight(), torch: () => setTorch(), card: takeCard, taxi, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, stop: () => goStop(scope.stop + 1), hours: () => {
       scope.hour = 1 - scope.hour;
       fillScope();
     }, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
@@ -1590,6 +1754,10 @@ async function build(root, shell, lang) {
     if (mode === "title") {
       if (k === "Enter" && !e.target.closest("button, a")) begin();
       return;
+    }
+    if (k === "/" && mode === "play") {
+      e.preventDefault();
+      return rise();
     }
     if (k === "l" && mode === "play") return list(true);
     if (k === "b" && mode === "play") return showBag(true);
@@ -1711,6 +1879,8 @@ async function build(root, shell, lang) {
     others(dt);
     rank(dt);
     rides(dt);
+    high = damp(high, mode === "ask" ? 1 : 0, 1.8, calm.matches ? 9 : dt);
+    beacons.update(dt, clock, calm.matches);
     handle(dt);
     shoot(dt);
     lightUp(dt);
@@ -1718,6 +1888,7 @@ async function build(root, shell, lang) {
     if (root.classList.contains("holding") !== Boolean(finds.held())) tellFind();
     sense(dt);
     hud(dt);
+    tops();
     if (sfx.on) sfx.music({ hour, open: cab.on ? 0.7 : (current?.door?.open ?? 0) }); // the car has a radio
     if (sfx.on && clock > rainAt) {
       rainAt = clock + 0.6;
@@ -1767,12 +1938,12 @@ async function build(root, shell, lang) {
     draw();
     frames++;
     // not while something is being read or flown through, and not counted as a slow frame
-    if (views.length && frames % 24 === 0 && flight < 0 && mode !== "file" && mode !== "scope") {
+    if (views.length && frames % 24 === 0 && flight < 0 && mode !== "file" && mode !== "scope" && mode !== "ask") {
       reflect();
       last = performance.now();
     }
     // then the rooms behind the doors, one at a time
-    if (!views.length && frames % 24 === 12 && mode !== "file" && spots.some((s) => s.door?.furnish())) last = performance.now();
+    if (!views.length && frames % 24 === 12 && mode !== "file" && mode !== "ask" && spots.some((s) => s.door?.furnish())) last = performance.now();
     // too slow for a second and a half? take a simpler picture
     slow = raw > 0.03 ? slow + Math.min(raw, 0.4) : Math.max(0, slow - raw * 2);
     if (slow > 1.6 && grade > 0 && frames > (raw > 0.15 ? 5 : 40)) {

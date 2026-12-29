@@ -1,10 +1,11 @@
-// Small drawings for the screen: the six tools on the belt, and the eight souvenirs.
+// Small drawings for the screen: the tools on the belt, and the eight souvenirs.
 const svg = (inner) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const line = (d, w = 3) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const fill = (d, c = "currentColor") => `<path d="${d}" fill="${c}"/>`;
 const dot = (x, y, r, c = "currentColor") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
 
 export const TOOLS = {
+  ask: svg(line("M21 8A13 13 0 1 1 20.9 8M30.5 30.5 41 41", 5) + `<path d="m21 14.5 1.9 2.6 3.2-.5-.5 3.2 2.6 1.9-2.6 1.9.5 3.2-3.2-.5-1.9 2.6-1.9-2.6-3.2.5.5-3.2-2.6-1.9 2.6-1.9-.5-3.2 3.2.5Z" fill="currentColor"/>`),
   board: svg(line("M12 15 34 13 24 35Z", 2) + `<rect x="6" y="8" width="13" height="12" rx="1" fill="currentColor"/><rect x="28" y="6" width="13" height="12" rx="1" fill="currentColor"/><rect x="17" y="29" width="14" height="12" rx="1" fill="currentColor"/>`),
   bag: svg(line("M15 20C15 6 33 6 33 20") + fill("M8 19H40L37 40Q36 42 34 42H14Q12 42 11 40Z") + `<path d="m24 23 2.3 4.3 4.7-1.2-1.2 4.7 4.2 2.2-4.2 2.3 1.2 4.7-4.7-1.2L24 43l-2.3-4.2-4.7 1.2 1.2-4.7-4.2-2.3 4.2-2.2-1.2-4.7 4.7 1.2Z" transform="translate(6.7 6.4) scale(.72)" fill="var(--tile)"/>`),
   torch: svg(fill("M6 30 20 16 32 28 18 42Q15 44 12 41L7 36Q4 33 6 30Z") + fill("M22 14 27 9 39 21 34 26Z") + line("M34 7 36 3M41 14l4-2M39 9l4-4", 2.6)),

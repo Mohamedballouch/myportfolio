@@ -5,7 +5,7 @@ import { projects } from "../content.js";
 import { escapeHTML, localized } from "../views.js";
 import { words } from "../game/copy.js";
 import { caseHTML, contactHTML, jobHTML, projectTitle } from "../game/cards.js";
-import { education, experience, publications } from "../content.js";
+import { certifications, education, experience, publications, skills } from "../content.js";
 
 const ids = projects.map((p) => p.id);
 const languages = ["en", "fr"];
@@ -336,4 +336,31 @@ test("every passenger gets a true answer, at the door that proves it", async () 
     assert.ok(Math.abs(f.x) > 5.2 && Math.abs(f.x) < 6.5);
     assert.ok(Math.abs(kerbside(f.x, f.z).z - f.z) < CLOSE);
   }
+});
+
+test("ask the city: real sentences, best door first, honest when there is nothing", async () => {
+  const { makeSearch, passages, pieces, slip, stem } = await import("../game/search.js");
+  const { ask } = makeSearch();
+  const doors = ["inpt", "lab", "phone", ...projects.map((p) => p.id), ...experience.map((e) => e.company)];
+  const source = JSON.stringify({ projects, experience, education, publications, skills, certifications });
+  for (const p of passages()) {
+    assert.ok(p.spot ? doors.includes(p.spot) : ["skills", "research"].includes(p.anchor), p.text.en);
+    // every piece of a sentence is in content.js, apart from the one that says how to write
+    if (p.spot !== "phone") for (const l of languages) for (const part of p.text[l].split(/, |: | and | et /)) assert.ok(source.includes(part) || source.includes(`${part}–`) || /^\d{4}$/.test(part), part);
+  }
+  const best = (q) => ask(q).answers[0]?.spot ?? ask(q).answers[0]?.anchor ?? null;
+  for (const [q, spot] of [["Where do you work now?", "Exakis Nelite"], ["Où travaillez-vous aujourd’hui ?", "Exakis Nelite"], ["Agents for HR", "agents"], ["Des agents pour les RH", "agents"], ["insurance", "insurance-rag"], ["assurance", "insurance-rag"], ["Where did you study?", "inpt"], ["What do you research?", "lab"], ["publications", "lab"], ["reinforcment learning", "lab"], ["Power BI", "3W Media"], ["a job in Seattle", "BlackStone Eit"], ["kubernetes", "skills"], ["certifications", "research"], ["How can I contact you?", "phone"], ["churn", "churn"], ["prévision électricité", "electricity"]]) assert.equal(best(q), spot, q);
+  for (const q of ["", "   ", "the of and", "salary", "do you speak Klingon", "???", "<script>"]) assert.equal(ask(q).answers.length, 0, q);
+  // every suggestion finds something, in both languages
+  for (const l of languages) {
+    const w = words[l].ask;
+    for (const t of w.tries) assert.ok(ask(t).answers.some((a) => a.spot), t);
+    assert.ok(w.about(77).includes("77") && w.page.skills && w.page.research);
+  }
+  const r = ask("Azure agents");
+  assert.ok(r.answers.every((a, i) => a.share <= 1 && a.share > 0 && (!i || a.share <= r.answers[i - 1].share)));
+  const text = "Built agents, tested agents.";
+  assert.equal(pieces(text, new Set([stem("agent")])).map(([t]) => t).join(""), text);
+  assert.ok(slip("azure", "azrue") && slip("azure", "azur") && slip("azure", "azura") && !slip("azure", "aws"));
+  assert.equal(stem("évaluation"), stem("evaluated"));
 });
