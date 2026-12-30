@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { projects } from "../content.js";
 import { escapeHTML, localized } from "../views.js";
 import { words } from "../game/copy.js";
+import { CORNERS, makeKeeper } from "../game/keeper.js";
 import { caseHTML, contactHTML, jobHTML, projectTitle } from "../game/cards.js";
 import { certifications, education, experience, publications, skills } from "../content.js";
 
@@ -377,4 +378,35 @@ test("the tram: every stop says something true, in both languages", async () => 
     for (const id of LINE.slice(0, -1)) for (const part of stopLine(id, l).split(", ")) assert.ok(source.includes(part) || source.includes(`"year":${part}`), part);
     for (const f of ["to", "left", "right"]) assert.ok(words[l].tram[f]("X").endsWith("X"));
   }
+});
+
+test("the keeper really learns, and only from the shots", () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // the share saved between two shots of a game, over many games
+  const play = (shoot, from, to, games = 400) => {
+    let saves = 0;
+    for (let g = 0; g < games; g++) {
+      const k = makeKeeper({ random });
+      for (let n = 0; n < to; n++) {
+        const dive = k.dive(); // decided before the shot is known
+        const shot = shoot(n);
+        if (n >= from && dive === shot) saves++;
+        k.learn(shot);
+      }
+    }
+    return saves / games / (to - from);
+  };
+  const guess = 1 / CORNERS;
+  assert.ok(Math.abs(play(() => Math.floor(random() * CORNERS), 0, 30) - guess) < 0.02); // nothing to learn
+  assert.ok(Math.abs(play(() => 2, 0, 1, 3000) - guess) < 0.03); // it starts out knowing nothing
+  assert.ok(play(() => 2, 2, 10) > 0.95); // one habit
+  assert.ok(play((n) => (n % 2 ? 5 : 0), 10, 20) > 0.95); // a pattern
+  assert.ok(play(() => (random() < 0.6 ? 3 : Math.floor(random() * CORNERS)), 10, 30) > 0.45); // a favourite corner
+  const k = makeKeeper({ random });
+  for (let i = 0; i < 5; i++) k.learn(4);
+  assert.ok(Math.abs(k.expects().reduce((a, b) => a + b, 0) - 1) < 1e-9);
+  k.forget();
+  assert.ok(k.expects().every((p) => Math.abs(p - guess) < 1e-9));
+  for (const l of languages) assert.equal(new Set(words[l].match.zones).size, CORNERS);
 });

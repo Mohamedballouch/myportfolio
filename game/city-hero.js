@@ -861,7 +861,9 @@ export function detective() {
       const [py, pz] = pitch > 0 ? [ANKLE, -0.11] : [ANKLE, 0.045];
       const c = Math.cos(pitch);
       const v = Math.sin(pitch);
-      legTo(i, wide + side[i] * 0.006, y * 0.35 + py * c - pz * v, z + (i ? -0.035 : 0.045) * (1 - go) - pz + py * v + pz * c, pitch, side[i] * mix(0.2, 0.06, go));
+      // the right foot goes back for a ball, and through it
+      const hit = i ? 0 : (mood.kick ?? 0);
+      legTo(i, wide + side[i] * 0.006 - side[i] * Math.max(0, hit) * 0.08, y * 0.35 + py * c - pz * v + Math.abs(hit) * (hit > 0 ? 0.42 : 0.3), hit * (hit > 0 ? 0.62 : 0.4) + z + (i ? -0.035 : 0.045) * (1 - go) - pz + py * v + pz * c, pitch, side[i] * mix(0.2, 0.06, go));
 
       // the arm swings against the leg
       const w2 = -Math.cos(u * Math.PI * 2 - 0.35) * go;

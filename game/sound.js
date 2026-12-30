@@ -162,6 +162,21 @@ export const sfx = {
     motor.level.gain.setTargetAtTime(on ? 0.05 + load * 0.05 : 0, t, on ? 0.08 : 0.2);
     motor.wet.gain.setTargetAtTime(on ? revs * 0.03 + slide * 0.09 : 0, t, 0.08);
   },
+  // a foot, a pair of gloves, a net
+  ball(what) {
+    if (!this.on) return;
+    if (what === "kick") {
+      tone(150, 0.3, 0.12, "sine", 55);
+      burst(420, 0.8, 0.22, 0.07);
+    } else if (what === "save") {
+      tone(120, 0.2, 0.1, "sine", 70);
+      burst(700, 1.4, 0.3, 0.09);
+    } else {
+      burst(2400, 0.6, 0.16, 0.34);
+      tone(659, 0.05, 0.5, "triangle", 659, 0.16);
+      tone(988, 0.05, 0.7, "triangle", 988, 0.3);
+    }
+  },
   // two notes, and the doors slide
   doors() {
     if (!this.on) return;

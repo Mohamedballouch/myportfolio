@@ -32,6 +32,8 @@ import { makeFares, makeFireworks } from "./city-fares.js";
 import { COLOURS, makeBeacons } from "./city-beacons.js";
 import { makeSearch, pieces } from "./search.js";
 import { makeTramRide } from "./city-tram.js";
+import { GOAL, makeGoal, zoneAt } from "./city-goal.js";
+import { CORNERS, makeKeeper } from "./keeper.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
 import { makeCoast } from "./city-coast.js";
 import { MINARET, STOPS, clearOf } from "./city-mosque.js";
@@ -74,7 +76,8 @@ const HTML = `
 <div class="scope" hidden role="dialog"><header><h2 tabindex="-1"></h2><bdi lang="ar"></bdi></header><p class="about" aria-live="polite"></p><p class="turn"></p><div class="row"><button type="button" class="hot" data-do="stop"><i aria-hidden="true"></i><span></span></button><button type="button" data-do="hours"></button><button type="button" data-do="close"></button></div></div>
 <div class="tops" aria-hidden="true"><b>1</b><b>2</b><b>3</b></div>
 <form class="ask" hidden role="search"><header><h2 tabindex="-1"></h2><button type="button" data-do="close"></button></header><div class="line"><input type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120"></div><p class="tally" role="status"></p><p class="tries"></p><p class="why"></p><ol></ol><p class="about"></p></form>
-<section class="tour" hidden><ol></ol><div class="now"><h2 tabindex="-1"></h2><p class="when"></p><p class="what"></p><p class="by" aria-live="polite"></p></div><div class="row"><button type="button" class="hot" data-do="onward"></button><button type="button" data-do="alight"></button></div></section>
+<section class="tour" hidden><ol></ol><div class="now"><h2 tabindex="-1"></h2><p class="when"></p><p class="what"></p><p class="by" aria-live="polite"></p></div><div class="row"><button type="button" class="hot" data-do="onward"></button><button type="button" data-do="alight"></button><button type="button" data-do="match" hidden></button></div></section>
+<section class="match" hidden><div class="mouth">${Array.from({ length: CORNERS }, (_, a) => `<button type="button" data-zone="${a}"><b></b></button>`).join("")}</div><div class="panel"><div class="now"><h2 tabindex="-1"></h2><p class="told" aria-live="polite"></p><p class="mind"></p></div><ol class="pips"></ol><div class="row"><button type="button" class="hot" data-do="again"></button><button type="button" data-do="fresh"></button><button type="button" data-do="study"></button><button type="button" class="peek" data-do="peek" aria-pressed="false"></button><button type="button" data-do="close"></button></div></div></section>
 <div class="black" aria-hidden="true"></div>
 <p class="hint"></p>`;
 
@@ -276,7 +279,7 @@ async function build(root, shell, lang) {
   }
 
   /* ---- state ---- */
-  let mode = "title"; // title, play, file, scope, ask, tram
+  let mode = "title"; // title, play, file, scope, ask, tram, match
   let clock = 0;
   let hour = 0;
   let near = null;
@@ -300,6 +303,8 @@ async function build(root, shell, lang) {
   const beacons = makeBeacons(scene);
   const search = makeSearch();
   const line = makeTramRide(scene, spots);
+  const pitch = makeGoal(scene, world.colliders);
+  const brain = makeKeeper();
   let answer = { asked: [], answers: [], total: 0 }; // what the city said last
   let marked = null; // the words to pick out in the file it led to
   let high = 0; // 0 in the street, 1 over the roofs
@@ -526,6 +531,7 @@ async function build(root, shell, lang) {
 
   function move(dt) {
     if (line.on) return aboard(dt);
+    if (mode === "match") return strike(dt);
     if (cab.on) return atTheWheel(dt);
     const [ix, iz] = wish();
     let len = Math.hypot(ix, iz);
@@ -634,7 +640,7 @@ async function build(root, shell, lang) {
       p.x = damp(p.x, clamp(p.lane + dodge, Math.sign(p.lane) > 0 ? 6.8 : -8.1, Math.sign(p.lane) > 0 ? 8.1 : -6.8), 3, dt);
       p.root.position.set(p.x, KERB, p.z);
       p.root.rotation.y = p.v > 0 ? 0 : Math.PI;
-      p.root.visible = Math.abs(p.z - eye.z) < 70 && hour < 0.7 && clear(p) && Math.hypot(p.x - eye.x, p.z - eye.z) > 3.4;
+      p.root.visible = Math.abs(p.z - eye.z) < 70 && hour < 0.7 && clear(p) && Math.hypot(p.x - eye.x, p.z - eye.z) > 3.4 && mode !== "match";
       if (p.root.visible) p.update(dt, Math.abs(p.v));
     }
     for (const t of traffic) {
@@ -665,7 +671,7 @@ async function build(root, shell, lang) {
       t.root.position.set(px + t.off, Math.sin(clock * 11 + t.s) * 0.004, pz);
       t.root.rotation.y = yaw;
       t.wheels.forEach((w) => (w.rotation.x += (t.now * dt) / 0.31));
-      t.root.visible = Math.hypot(px - eye.x, pz - eye.z) < 110 && !line.on && !(cab.on && Math.hypot(px + t.off - eye.x, pz - eye.z) < 3) && (mode !== "file" || Math.abs(pz - current.look.z) > 7.5);
+      t.root.visible = Math.hypot(px - eye.x, pz - eye.z) < 110 && !line.on && mode !== "match" && !(cab.on && Math.hypot(px + t.off - eye.x, pz - eye.z) < 3) && (mode !== "file" || Math.abs(pz - current.look.z) > 7.5);
     }
   }
 
@@ -675,7 +681,7 @@ async function build(root, shell, lang) {
       sfx.horn(true);
     }
     besideCab();
-    cab.root.visible = mode === "title" || mode === "play" || mode === "tram" || (mode === "file" && (Math.abs(cab.c.z - current.look.z) > 7.5 || Math.sign(cab.c.x) !== Math.sign(current.look.x)));
+    cab.root.visible = mode === "title" || mode === "play" || mode === "tram" || (mode === "match" && cab.c.z > -153) || (mode === "file" && (Math.abs(cab.c.z - current.look.z) > 7.5 || Math.sign(cab.c.x) !== Math.sign(current.look.x)));
     if (!cab.on) return;
     const dial = $(".meter b");
     const v = String(Math.round(Math.abs(cab.c.speed) * 3.6));
@@ -807,6 +813,7 @@ async function build(root, shell, lang) {
     if (mode === "scope") return glide(dt, snap);
     if (mode === "ask") return soar(dt, snap);
     if (mode === "tram") return byTheWindow(dt, snap);
+    if (mode === "match") return behindTheBall(dt, snap);
     if (mode === "title") {
       const s = Math.sin(clock * 0.09);
       wantEye.set(-0.9 + s * 0.5, 0.42, 2.9 - Math.cos(clock * 0.07) * 0.4);
@@ -957,7 +964,7 @@ async function build(root, shell, lang) {
     // one soft flash, never while someone reads, never with reduced motion
     cues.roof = mode === "scope" && Boolean(STOPS[scope.stop].roof);
     cues.calm = calm.matches;
-    cues.storm = !calm.matches && mode !== "file" && mode !== "scope" && mode !== "ask" && mode !== "tram" && !sight && $(".cases").hidden && $(".card").hidden && $(".trove").hidden;
+    cues.storm = !calm.matches && mode !== "file" && mode !== "scope" && mode !== "ask" && mode !== "tram" && mode !== "match" && !sight && $(".cases").hidden && $(".card").hidden && $(".trove").hidden;
     coast.steam.mesh.visible = grade > 0;
     if (coast.step(dt, clock, cues)) thunder = clock + 1.7;
     if (thunder && clock > thunder) {
@@ -1152,6 +1159,9 @@ async function build(root, shell, lang) {
     say(".by", pass ? (pass.look.x < 0 ? w.tram.left : w.tram.right)(nameOf(pass)) : "");
     t.querySelector("ol").innerHTML = stops.map((s, k) => `<li class="${k < i ? "past" : k === i ? "here" : ""}"><button type="button" data-stop="${k}" aria-label="${esc(stopName(k))}"${k === i ? ' aria-current="step"' : ""} title="${esc(stopName(k))}"><i></i><span>${esc(w.tram.short[k])}</span></button></li>`).join("");
     t.querySelector('[data-do="onward"]').textContent = phase === "end" ? w.answer : w.tram.next;
+    const more = t.querySelector('[data-do="match"]');
+    more.hidden = phase !== "end";
+    more.textContent = w.match.act;
     t.querySelector('[data-do="alight"]').textContent = phase === "end" ? w.tram.again : still ? w.tram.off : w.tram.leave;
     line.write(still ? stopName(i) : w.tram.to(stopName(i)));
   }
@@ -1235,6 +1245,179 @@ async function build(root, shell, lang) {
     lens.shade = GRADES[grade].shade;
   }
 
+  /* ---- penalties by the sea ---- */
+  const ROUND = 10;
+  const score = { shots: [], saves: 0, all: 0, open: false };
+  function playMatch() {
+    if (cab.on || !["play", "file", "tram"].includes(mode) || (mode === "tram" && line.phase !== "end")) return;
+    finds.stow();
+    land();
+    if (!$(".cases").hidden) list(false);
+    if (sight) setSight(false);
+    route = [];
+    after = null;
+    keys.clear();
+    stick.x = stick.y = 0;
+    clearTimeout(cutting);
+    root.classList.add("dark-cut");
+    cutting = setTimeout(() => {
+      if (line.on) stepDown();
+      $(".file").hidden = $(".hold").hidden = true;
+      current = null;
+      mode = "match";
+      root.dataset.mode = "match";
+      coast.tram.leave();
+      coast.tram.t.lent = true; // it waits up the line until the game is over
+      if (cab.coming || cab.c.z < -153) cab.put({ x: 4.02, z: -6, yaw: Math.PI });
+      torch.shine(lens3, ray, 0);
+      lit = 0;
+      hour = 0.96;
+      score.shots = [];
+      pitch.ready();
+      Object.assign(you, { ...pitch.you, yaw: Math.PI, turn: 0 });
+      $(".match").hidden = false;
+      strike(0);
+      shoot(0.016, true);
+      fillMatch();
+      root.classList.remove("dark-cut");
+      $(".match h2").focus({ preventScroll: true });
+    }, calm.matches ? 0 : 430);
+  }
+  function endMatch() {
+    $(".match").hidden = true;
+    pitch.ready();
+    coast.tram.leave();
+    Object.assign(you, { x: GOAL.x + 0.8, z: -167.6, speed: 0 });
+    kitty.x = you.x + 0.9;
+    kitty.z = you.z + 0.4;
+  }
+  function nextRound(fresh) {
+    if (fresh) {
+      brain.forget();
+      score.saves = score.all = 0;
+    }
+    score.shots = [];
+    pitch.ready();
+    fillMatch();
+    $(".match h2").focus({ preventScroll: true });
+  }
+  function kickAt(zone) {
+    if (mode !== "match" || score.shots.length >= ROUND) return;
+    if (pitch.phase === "after") settle(); // no need to wait for the ball to stop
+    // the keeper makes up its mind before it can know
+    if (pitch.shoot(zone, brain.dive())) fillMatch();
+  }
+  function settle() {
+    pitch.ready();
+    fillMatch();
+  }
+  function peek() {
+    score.open = !score.open;
+    fillMatch();
+  }
+  function strike(dt) {
+    const news = pitch.update(dt, clock, calm.matches);
+    you.x = pitch.you.x;
+    you.z = pitch.you.z;
+    you.y = you.z > -166 ? 0 : damp(you.y, KERB, 18, dt);
+    you.yaw = Math.PI;
+    you.speed = pitch.you.speed;
+    hero.root.position.set(you.x, you.y, you.z);
+    hero.root.rotation.y = you.yaw;
+    hero.update(dt, clock, you.speed, 0, { kick: pitch.kick, look: 0.05, turn: 0, rain: 0, wind: calm.matches ? 0 : 1.2 });
+    puss.root.position.set(GOAL.x + 3.5, KERB, -170.2); // the linesman
+    puss.root.rotation.y = -1.9;
+    puss.update(dt, clock, 0);
+    if (!news) return;
+    if (news === "kick" || news === "save" || news === "goal") sfx.ball(news);
+    if (news === "save" || news === "goal") {
+      brain.learn(pitch.shot);
+      score.shots.push(news);
+      score.all++;
+      if (news === "save") score.saves++;
+      fillMatch();
+      if (score.shots.length === ROUND) {
+        sfx.stamp();
+        if (document.activeElement?.dataset.zone) $(".match h2").focus({ preventScroll: true });
+      }
+    }
+    if (news === "over" && score.shots.length < ROUND) settle();
+  }
+  function fillMatch() {
+    const t = $(".match");
+    const m = w.match;
+    const { shots } = score;
+    const end = shots.length >= ROUND;
+    const busy = pitch.phase === "run" || pitch.phase === "fly";
+    const goals = shots.filter((s) => s === "goal").length;
+    t.setAttribute("aria-label", m.title);
+    t.classList.toggle("open", score.open);
+    t.classList.toggle("busy", busy);
+    t.classList.toggle("after", pitch.phase === "after");
+    t.classList.toggle("end", end);
+    const say = (q, text) => {
+      const e = t.querySelector(q);
+      if (e.textContent !== text) e.textContent = text;
+    };
+    say("h2", shots.length ? m.score(goals, shots.length - goals) : m.title);
+    say(".told", busy ? "" : end ? m.sum(score.saves, score.all) : shots.length ? (pitch.saved ? m.saved(m.zones[pitch.dive]) : m.goal(m.zones[pitch.dive])) : brain.shots ? m.remembers : m.start);
+    const share = brain.expects();
+    const top = Math.max(...share);
+    const sure = top - 1 / CORNERS > 0.02;
+    say(".mind", end ? m.how : score.open ? (sure ? m.expects(m.zones[share.indexOf(top)], Math.round(top * 100)) : m.blank) : "");
+    t.querySelectorAll("[data-zone]").forEach((b, a) => {
+      const p = Math.round(share[a] * 100);
+      b.style.setProperty("--p", share[a].toFixed(3));
+      b.firstChild.textContent = score.open ? `${p}${lang === "fr" ? "\u202f" : ""}%` : "";
+      b.setAttribute("aria-label", score.open ? `${m.zones[a]}, ${m.chance(p)}` : m.zones[a]);
+      b.setAttribute("aria-disabled", String(busy || end));
+    });
+    t.querySelector(".pips").innerHTML = Array.from({ length: ROUND }, (_, i) => `<li class="${{ goal: "in", save: "out" }[shots[i]] ?? ""}"><span>${shots[i] ? m[shots[i] === "save" ? "asSave" : "asGoal"] : ""}</span></li>`).join("");
+    for (const [name, text, on] of [["again", m.again, end], ["fresh", m.fresh, end], ["study", m.study, end], ["peek", score.open ? m.hide : m.show, !end], ["close", w.back, true]]) {
+      const b = t.querySelector(`[data-do="${name}"]`);
+      b.textContent = text;
+      b.hidden = !on;
+    }
+    t.querySelector(".peek").setAttribute("aria-pressed", String(score.open));
+  }
+  function behindTheBall(dt, snap) {
+    const box = $(".match .panel");
+    // the part of the picture that the words leave free: above them, or beside them on a low, wide screen
+    const aside = box.offsetWidth < W * 0.8 ? box.offsetWidth / W : 0;
+    const free = aside ? 1 : clamp(1 - box.offsetHeight / Math.max(1, H), 0.35, 1);
+    const far = 15.2;
+    const slim = cam.aspect < 0.9;
+    const way = slim ? 1.15 : 2; // a step to the right, so that nobody stands in front of the goal
+    // what has to fit above the words, as slopes: the ball at the bottom, the goal and some sky above it
+    const low = -0.285;
+    const tall = Math.max((GOAL.wide + 0.9) / far / cam.aspect / (1 - aside), 0.39 / free);
+    const chase = !calm.matches && (pitch.phase === "fly" || (pitch.phase === "after" && pitch.t < 1.1)) ? 1 : 0;
+    pitch.still = snap ? chase : damp(pitch.still, chase, 2.4, dt);
+    const near = pitch.still;
+    eye.set(GOAL.x + way, 2.35, GOAL.z + far);
+    const mid = low + tall * (free - 0.5);
+    aim.set(GOAL.x - (slim ? 0.02 : aside ? (aside / 2) * tall * cam.aspect * far : 0.35) + (pitch.ball.position.x - GOAL.x) * near * 0.16, eye.y + mid * far, GOAL.z);
+    fov = (Math.atan((tall * (1 - near * 0.08)) / 2) * 360) / Math.PI;
+    cam.position.copy(eye);
+    cam.lookAt(aim);
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    lens.blur = damp(lens.blur, 0, snap ? 60 : 3, snap ? 1 : dt);
+    lens.shade = GRADES[grade].shade;
+    // the six buttons lie over the six parts of the goal
+    if (near < 0.02 || snap)
+      $(".match").querySelectorAll("[data-zone]").forEach((b, a) => {
+        const z = zoneAt(a);
+        const [p, q] = [v.set(z.x - z.w, z.y + z.h, GOAL.z).project(cam).clone(), v3.set(z.x + z.w, z.y - z.h, GOAL.z).project(cam)];
+        const at = [((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H, ((q.x - p.x) / 2) * W, ((p.y - q.y) / 2) * H].map((n) => n.toFixed(1)).join("px ");
+        if (b.dataset.at === at) return;
+        b.dataset.at = at;
+        const [x0, y0, bw, bh] = at.split("px ");
+        b.style.cssText = `--p:${b.style.getPropertyValue("--p")};left:${x0}px;top:${y0}px;width:${bw}px;height:${bh}px`;
+      });
+  }
+
   /* ---- on screen ---- */
   const radar = $(".radar").getContext("2d");
   const FRAME = outline(83);
@@ -1246,6 +1429,7 @@ async function build(root, shell, lang) {
     if (cab.on) near = mode === "play" ? { id: "out", kind: "out", to: spots.map((s) => [s, Math.hypot(s.pos.x - you.x, s.pos.z - you.z)]).filter(([, d]) => d < 9).sort((a, b) => a[1] - b[1])[0]?.[0] ?? null } : null;
     else if (!near && mode === "play" && !cab.coming && Math.hypot(cab.c.x - you.x, cab.c.z - you.z) < 5.8) near = ride.spot;
     if (mode === "play" && !cab.on && (!near || near === ride.spot) && Math.hypot(line.spot.pos.x - you.x, line.spot.pos.z - you.z) < 2.1) near = line.spot;
+    if (mode === "play" && !cab.on && !near && Math.hypot(pitch.spot.pos.x - you.x, pitch.spot.pos.z - you.z) < 3) near = pitch.spot;
     if (!near && mode === "play" && !cab.on && !cab.coming && !fares.aboard) near = fares.waiting().find((i) => Math.hypot(i.x - you.x, i.z - you.z) < 2.2) ?? null;
     const act = $(".act");
     act.classList.toggle("show", Boolean(near) && !route.length && !(cab.on && !touch && !near.to && Math.abs(cab.c.speed) > 2));
@@ -1258,7 +1442,7 @@ async function build(root, shell, lang) {
     }
     if (near && near.kind !== "out" && act.dataset.id !== near.id) {
       act.dataset.id = near.id;
-      act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "fare" ? w.fares.wave : near.kind === "tram" ? w.tram.menu : near.kind === "phone" ? w.answer : near.kind === "scope" ? w.scope.look : near.kind === "find" ? w.pickUp(w.finds[near.id].name) : w.lookInside(nameOf(near));
+      act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "fare" ? w.fares.wave : near.kind === "tram" ? w.tram.menu : near.kind === "goal" ? w.match.act : near.kind === "phone" ? w.answer : near.kind === "scope" ? w.scope.look : near.kind === "find" ? w.pickUp(w.finds[near.id].name) : w.lookInside(nameOf(near));
     }
     const p = $(".pin");
     v.copy(goal.look).setY(goal.kind === "phone" ? 3.5 : 4);
@@ -1399,6 +1583,7 @@ async function build(root, shell, lang) {
     $('.menu [data-do="ask"]').textContent = w.ask.menu;
     $('.menu [data-do="tram"]').textContent = w.tram.menu;
     if (line.inside) fillTour();
+    fillMatch();
     for (const [name, key, full] of [["query", "ask", w.ask.title], ["open-list", "board", w.list], ["bag", "bag", w.bag], ["torch", "torch", w.torch], ["sense", "sight", w.sight], ["snap", "card", w.card], ["hail", "taxi", w.cab.call]]) {
       const b = $(`.${name}`);
       b.querySelector("span").textContent = b.title = w.belt[key];
@@ -1583,6 +1768,8 @@ async function build(root, shell, lang) {
       : { inpt: schoolHTML, lab: researchHTML, phone: contactHTML }[current.id]?.(lang) ?? jobHTML(current.id, lang);
     const next = current.kind === "phone" ? "" : `<button type="button" class="hot" data-do="next">${nextCase().kind === "phone" ? w.last : w.next}</button>`;
     $(".file .in").innerHTML = `${card}<div class="row"><button type="button" data-do="close">${w.back}</button>${next}</div>`;
+    // the research in the lab has a small game to go with it
+    if (current.id === "lab") $(".file .in .row").insertAdjacentHTML("beforebegin", `<p class="toy">${esc(w.match.toy)} <button type="button" data-do="match">${esc(w.match.act)}</button></p>`);
     pickOut();
   }
   function open(s) {
@@ -1592,6 +1779,7 @@ async function build(root, shell, lang) {
     if (s.kind === "out") return getOut(s.to);
     if (s.kind === "fare") return taxi();
     if (s.kind === "tram") return boardTram();
+    if (s.kind === "goal") return playMatch();
     finds.stow();
     land();
     current = s;
@@ -1620,7 +1808,7 @@ async function build(root, shell, lang) {
   }
   function close() {
     if (mode === "tram") return line.phase === "come" ? onward() : line.phase === "end" ? travel(line.stops.at(-1).spot, false) : alight();
-    if (mode === "scope" || mode === "ask") return lookBack();
+    if (mode === "scope" || mode === "ask" || mode === "match") return lookBack();
     if (mode !== "file") return;
     $(".file").hidden = $(".hold").hidden = true;
     mode = "play";
@@ -1684,6 +1872,7 @@ async function build(root, shell, lang) {
       mode = "play";
       root.dataset.mode = "play";
       keys.clear();
+      if (was === "match") endMatch();
       if (was === "scope") {
         look.yaw = 0.12;
         look.pitch = 0.1;
@@ -1707,6 +1896,7 @@ async function build(root, shell, lang) {
     cutting = setTimeout(() => {
       coast.tram.leave();
       if (line.on) stepDown();
+      if (mode === "match") endMatch();
       if (cab.on) {
         // it drops you off
         cab.put(kerbside(s.pos.x, s.pos.z + 3.4));
@@ -1927,6 +2117,7 @@ async function build(root, shell, lang) {
       marked = { at: a.at, found: a.found };
       return;
     }
+    if (b.dataset.zone) return kickAt(Number(b.dataset.zone));
     if (b.dataset.stop) return rideTo(Number(b.dataset.stop));
     if (b.dataset.find) {
       showBag(false);
@@ -1940,7 +2131,7 @@ async function build(root, shell, lang) {
       sfx.clunk();
       return trace(thread === tool ? null : tool);
     }
-    ({ start: begin, ask: rise, tram: boardTram, onward, alight, sight: () => setSight(), torch: () => setTorch(), card: takeCard, taxi, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, stop: () => goStop(scope.stop + 1), hours: () => {
+    ({ start: begin, ask: rise, match: playMatch, again: () => nextRound(false), fresh: () => nextRound(true), study: () => travel(spots.find((s) => s.id === "lab")), peek, tram: boardTram, onward, alight, sight: () => setSight(), torch: () => setTorch(), card: takeCard, taxi, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, stop: () => goStop(scope.stop + 1), hours: () => {
       scope.hour = 1 - scope.hour;
       fillScope();
     }, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
@@ -1973,6 +2164,17 @@ async function build(root, shell, lang) {
       } else if (k === "e") alight();
       return;
     }
+    if (mode === "match") {
+      if (k.startsWith("Arrow")) {
+        e.preventDefault();
+        const at = Number(document.activeElement?.dataset.zone ?? -1);
+        const [col, row] = at < 0 ? [1, 1] : [at % 3, (at / 3) | 0];
+        const to = at < 0 && !/Left|Right/.test(k) ? [1, k === "ArrowUp" ? 0 : 1] : [clamp(col + (k === "ArrowRight") - (k === "ArrowLeft"), 0, 2), k === "ArrowUp" ? 0 : k === "ArrowDown" ? 1 : row];
+        $(`[data-zone="${to[1] * 3 + to[0]}"]`).focus({ preventScroll: true });
+      } else if (k === "v") peek();
+      return;
+    }
+    if (k === "g" && mode === "play") return playMatch();
     if (k === "r" && mode === "play") return boardTram();
     if (k === "l" && mode === "play") return list(true);
     if (k === "b" && mode === "play") return showBag(true);
@@ -2167,12 +2369,12 @@ async function build(root, shell, lang) {
     draw();
     frames++;
     // not while something is being read or flown through, and not counted as a slow frame
-    if (views.length && frames % 24 === 0 && flight < 0 && mode !== "file" && mode !== "scope" && mode !== "ask" && mode !== "tram") {
+    if (views.length && frames % 24 === 0 && flight < 0 && mode !== "file" && mode !== "scope" && mode !== "ask" && mode !== "tram" && mode !== "match") {
       reflect();
       last = performance.now();
     }
     // then the rooms behind the doors, one at a time
-    if (!views.length && frames % 24 === 12 && mode !== "file" && mode !== "ask" && mode !== "tram" && spots.some((s) => s.door?.furnish())) last = performance.now();
+    if (!views.length && frames % 24 === 12 && mode !== "file" && mode !== "ask" && mode !== "tram" && mode !== "match" && spots.some((s) => s.door?.furnish())) last = performance.now();
     // too slow for a second and a half? take a simpler picture
     slow = raw > 0.03 ? slow + Math.min(raw, 0.4) : Math.max(0, slow - raw * 2);
     if (slow > 1.6 && grade > 0 && frames > (raw > 0.15 ? 5 : 40)) {
