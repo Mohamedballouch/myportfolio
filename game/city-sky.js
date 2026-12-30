@@ -97,13 +97,13 @@ export function makeRain(n) {
   }
   g.setAttribute("position", new THREE.BufferAttribute(p, 3));
   g.setAttribute("end", new THREE.BufferAttribute(k, 1));
-  const u = { time: { value: 0 }, cam: { value: new THREE.Vector3() }, size: { value: size }, amount: { value: 1 }, lamps: { value: Array.from({ length: 5 }, () => new THREE.Vector3(0, -50, 0)) }, torch: { value: new THREE.Vector4() }, aim: { value: new THREE.Vector3(0, 0, 1) } };
+  const u = { time: { value: 0 }, cam: { value: new THREE.Vector3() }, size: { value: size }, amount: { value: 1 }, lamps: { value: Array.from({ length: 5 }, () => new THREE.Vector3(0, -50, 0)) }, torch: { value: new THREE.Vector4() }, aim: { value: new THREE.Vector3(0, 0, 1) }, roof: { value: 0 } };
   const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     uniforms: u,
-    vertexShader: `attribute float end; uniform float time, amount; uniform vec3 cam, size, aim; uniform vec3 lamps[5]; uniform vec4 torch; varying float a;
+    vertexShader: `attribute float end; uniform float time, amount, roof; uniform vec3 cam, size, aim; uniform vec3 lamps[5]; uniform vec4 torch; varying float a;
       void main(){
         float id = fract(position.x * 13.7 + position.z * 7.3);
         vec3 p = position; float sp = 9.5 + id * 3.; p.y -= time * sp; p.x -= time * .8;
@@ -112,6 +112,7 @@ export function makeRain(n) {
         float lit = 0.; for (int i = 0; i < 5; i++) { vec3 d = p - lamps[i]; float r = length(d.xz) / max(.4, -d.y * .75 + .3); lit += step(d.y, .2) * exp(-r * r * 1.4) * exp(-length(d) * .16) * 2.6; }
         if (torch.w > .01) { vec3 d = p - torch.xyz; float r = length(d); lit += torch.w * smoothstep(.945, .98, dot(d, aim) / r) * exp(-r * .2) * 4.5; }
         a = (.075 + lit * .7) * step(id, amount) * (1. - end * .8) * smoothstep(.5, 2., length(p - cam)) * step(0.02, p.y);
+        a *= 1. - roof * step(abs(p.x), 1.4) * step(abs(p.z - cam.z), 7.) * step(p.y, 3.6); // dry inside the tram
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }`,
     fragmentShader: "varying float a; void main(){ gl_FragColor = vec4(vec3(.86,.97,.90) * a, a); }",

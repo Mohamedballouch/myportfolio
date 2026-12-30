@@ -77,6 +77,14 @@ export function researchHTML(lang) {
 <ul>${publications.map((p) => `<li><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.title)}</a><br>${esc(p.venue)}, ${p.year}</li>`).join("")}</ul>`;
 }
 
+// one thing I did there, for the tram that stops outside
+export function stopLine(id, lang) {
+  const job = experience.find((e) => e.company === id);
+  if (job) return localized(job.bullets[id === "3W Media" || id === "BlackStone Eit" ? 1 : 0], lang);
+  if (id === "inpt") return `${localized(studies[1].title, lang)}, ${studies[1].school}, ${studies[1].dates}`;
+  return `${publications[0].title}, ${publications[0].year}`;
+}
+
 export function contactHTML(lang, title = words[lang].contact) {
   const w = words[lang];
   return `<h2>${esc(title)}</h2>

@@ -6,6 +6,7 @@ let out = null;
 let noise = null;
 let rain = null;
 let motor = null;
+let tram = null;
 
 function boot(C) {
   ctx = C;
@@ -160,6 +161,41 @@ export const sfx = {
     motor.f.frequency.setTargetAtTime(170 + (revs ?? 0) * 420 + load * 260, t, 0.08);
     motor.level.gain.setTargetAtTime(on ? 0.05 + load * 0.05 : 0, t, on ? 0.08 : 0.2);
     motor.wet.gain.setTargetAtTime(on ? revs * 0.03 + slide * 0.09 : 0, t, 0.08);
+  },
+  // two notes, and the doors slide
+  doors() {
+    if (!this.on) return;
+    tone(988, 0.05, 0.5, "sine", 984);
+    tone(784, 0.05, 0.7, "sine", 780, 0.26);
+    burst(900, 0.6, 0.05, 0.7);
+  },
+  // the tram: a hum that climbs with the speed, and a knock at every joint in the rail
+  rails(v, way) {
+    if (!ctx || (!tram && !v)) return;
+    if (!tram) {
+      const level = ctx.createGain();
+      level.gain.value = 0;
+      const parts = [1, 2.02, 3.01].map((by, i) => {
+        const o = ctx.createOscillator();
+        o.type = "sine";
+        const g = ctx.createGain();
+        g.gain.value = [0.6, 0.25, 0.12][i];
+        o.connect(g).connect(level);
+        o.start();
+        return [o, by];
+      });
+      level.connect(out);
+      tram = { level, parts, joint: 0 };
+    }
+    const t = ctx.currentTime;
+    for (const [o, by] of tram.parts) o.frequency.setTargetAtTime((62 + v * 150) * by, t, 0.1);
+    tram.level.gain.setTargetAtTime(this.on ? Math.min(1, v * 3) * 0.05 : 0, t, 0.15);
+    const joint = Math.floor(way / 12);
+    if (joint !== tram.joint && v > 0.1) {
+      burst(240, 1, 0.13, 0.08);
+      setTimeout(() => this.on && burst(210, 1, 0.1, 0.08), 130);
+    }
+    tram.joint = joint;
   },
   horn(short = false) {
     if (!this.on) return;

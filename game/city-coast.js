@@ -147,13 +147,26 @@ function makeTram(root) {
     spill: spill.material,
     // is this point inside the tram?
     inside: (x, z, r = 0.4) => g.visible && Math.abs(z - TRACK) < WIDE / 2 + r && Math.abs(x - t.x) < H + r,
+    // it can also run down the boulevard for a moment, seen from the street: z is where its nose is
+    lend(z) {
+      t.lent = true;
+      t.dir = 1;
+      face();
+      g.rotation.y = Math.PI / 2;
+      g.position.set(0, 0, z + H);
+      g.visible = shell.visible = true;
+    },
     leave() {
+      t.lent = false;
+      g.rotation.y = 0;
+      g.position.z = TRACK;
       t.x = -t.dir * 120;
       t.v = 0;
       t.hold = Math.max(t.hold, 6);
       g.visible = false;
     },
     step(dt, you, eye, bell) {
+      if (t.lent) return;
       if (t.hold > 0) {
         t.hold -= dt;
         return;

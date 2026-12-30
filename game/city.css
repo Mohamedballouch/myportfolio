@@ -116,7 +116,7 @@
 }
 .city[data-mode="title"] :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run),
 .city:not([data-mode="title"]) .front,
-.city:is([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run) {
+.city:is([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="tram"]) :is(.goal, .radar, .belt, .found, .marks, .caption, .place, .pin, .act, .stick, .run) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -1876,7 +1876,7 @@
   position: absolute;
   display: none;
 }
-.city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="title"]) .meter {
+.city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="tram"], [data-mode="title"]) .meter {
   display: grid;
   grid-template-columns: auto auto;
   align-items: baseline;
@@ -1908,7 +1908,7 @@
 .city[data-drive] .belt {
   display: none;
 }
-.city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .helm:not(:empty) {
+.city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="tram"]) .helm:not(:empty) {
   display: block;
   left: 50%;
   top: 128px;
@@ -1941,7 +1941,7 @@
     visibility: hidden;
   }
 }
-.city:not([data-belt="row"])[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .meter {
+.city:not([data-belt="row"])[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="tram"]) .meter {
   top: 118px;
   right: 12px;
   bottom: auto;
@@ -1952,10 +1952,10 @@
 .city:not([data-belt="row"]) .meter b {
   font-size: 40px;
 }
-.city[data-belt="column"][data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .meter {
+.city[data-belt="column"][data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="tram"]) .meter {
   top: 210px;
 }
-.city[data-belt="beside"][data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .meter {
+.city[data-belt="beside"][data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="tram"]) .meter {
   top: 14px;
   right: calc(max(16px, 2.4vw) + 132px);
 }
@@ -1966,7 +1966,7 @@
   }
 }
 @media (pointer: coarse) {
-  .city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .helm:not(:empty) {
+  .city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="tram"]) .helm:not(:empty) {
     top: auto;
     bottom: 244px;
     left: 16px;
@@ -1978,7 +1978,7 @@
     bottom: 16px;
     max-width: calc(100% - 330px);
   }
-  .city[data-belt="beside"][data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .helm:not(:empty) {
+  .city[data-belt="beside"][data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="tram"]) .helm:not(:empty) {
     left: 50%;
     bottom: 96px;
     max-width: calc(100% - 330px);
@@ -2015,7 +2015,7 @@
   .city .goal .what {
     font-size: 21px;
   }
-  .city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .helm:not(:empty) {
+  .city[data-drive]:not([data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="tram"]) .helm:not(:empty) {
     bottom: 231px;
   }
 }
@@ -2041,7 +2041,7 @@
   border-top: 3px solid #ffd21f;
   text-align: center;
 }
-.city.talking:not([data-mode="title"], [data-mode="file"], [data-mode="scope"], [data-mode="ask"]) .talk {
+.city.talking:not([data-mode="title"], [data-mode="file"], [data-mode="scope"], [data-mode="ask"], [data-mode="tram"]) .talk {
   display: block;
 }
 .city.talking .helm {
@@ -2112,5 +2112,210 @@
   }
   .city .talk b {
     font-size: 17px;
+  }
+}
+
+/* four ways in: one row where there is room, else two by two */
+.city .front .menu {
+  width: max-content;
+  max-width: calc(100vw - 2 * max(20px, 6vw));
+}
+@media (max-width: 700px) {
+  .city .front .menu {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 10px;
+  }
+  .city .front .menu button {
+    padding-inline: 18px;
+  }
+}
+
+/* on the tram */
+.city .tour:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 32px;
+  align-items: end;
+  padding: 16px max(20px, 3vw) 20px;
+  background: rgba(6, 18, 20, 0.9);
+  border-top: 3px solid var(--red);
+}
+.city .tour ol {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.city .tour li button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 2px 2px;
+  background: none;
+  color: #b9c9c2;
+  font: 500 14px/1.2 "Archivo", sans-serif;
+}
+.city .tour li button::before {
+  content: "";
+  position: absolute;
+  left: -50%;
+  right: 50%;
+  top: 16px;
+  height: 4px;
+  background: #35504f;
+}
+.city .tour li:first-child button::before {
+  display: none;
+}
+.city .tour li:is(.past, .here) button::before {
+  background: var(--red);
+}
+.city .tour li i {
+  position: relative;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  background: #5b7673;
+  clip-path: var(--star);
+}
+.city .tour li.past i {
+  background: #e0584a;
+}
+.city .tour li.here i {
+  background: #ffd21f;
+  scale: 1.35;
+}
+.city .tour li.here button {
+  color: #fff0c4;
+  font-weight: 700;
+}
+.city .tour h2 {
+  margin: 0;
+  font: 400 38px/1 "League Gothic", Impact, sans-serif;
+  outline: none;
+}
+.city .tour p {
+  margin: 4px 0 0;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.city .tour p:empty {
+  display: none;
+}
+.city .tour .when,
+.city .tour .by {
+  color: #ffd98a;
+}
+.city .tour .now {
+  min-height: 92px;
+  max-width: 62em;
+}
+.city .tour .row button:not(.hot) {
+  background: var(--cream);
+  color: var(--ink);
+}
+.city .tour .row {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+.city .tour .row button {
+  min-height: 48px;
+  padding: 4px 20px 6px;
+  font-size: 26px;
+  white-space: nowrap;
+}
+@media (max-width: 860px) and (min-height: 481px) {
+  .city .tour:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 10px 14px 14px;
+  }
+  .city .tour li span {
+    display: none;
+  }
+  .city .tour li button {
+    min-height: 44px;
+  }
+  .city .tour li button::before {
+    top: 16px;
+  }
+  .city .tour h2 {
+    font-size: 32px;
+  }
+  .city .tour p {
+    font-size: 16px;
+  }
+  .city .tour .now {
+    min-height: 130px;
+  }
+}
+@media (max-height: 480px) {
+  .city .tour:not([hidden]) {
+    gap: 2px 20px;
+    padding: 4px 16px 10px;
+  }
+  .city .tour li span {
+    display: none;
+  }
+  .city .tour li button {
+    min-height: 44px;
+  }
+  .city .tour h2 {
+    font-size: 26px;
+  }
+  .city .tour p {
+    font-size: 14px;
+    margin-top: 1px;
+  }
+  .city .tour .now {
+    min-height: 66px;
+  }
+  .city .tour .row button {
+    min-height: 44px;
+    font-size: 22px;
+    padding-inline: 14px;
+  }
+}
+@media (max-height: 480px) {
+  .city .front .menu {
+    gap: 10px;
+  }
+  .city .front .menu button {
+    min-height: 48px;
+    padding-inline: 16px;
+    font-size: 25px;
+  }
+}
+/* a small phone: leave the window its half */
+@media (max-width: 860px) and (min-height: 481px) and (max-height: 700px) {
+  .city .tour:not([hidden]) {
+    gap: 4px;
+    padding: 4px 14px 10px;
+  }
+  .city .tour h2 {
+    font-size: 27px;
+  }
+  .city .tour p {
+    margin-top: 2px;
+    font-size: 15px;
+    line-height: 1.33;
+  }
+  .city .tour .now {
+    min-height: 106px;
+  }
+  .city .tour .row button {
+    min-height: 44px;
+    font-size: 23px;
   }
 }

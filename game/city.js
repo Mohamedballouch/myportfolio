@@ -9,7 +9,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { projects } from "../content.js";
 import { escapeHTML as esc } from "../views.js";
 import { copy } from "../translations.js";
-import { caseHTML, contactHTML, jobHTML, projectTitle, researchHTML, schoolHTML } from "./cards.js";
+import { caseHTML, contactHTML, jobHTML, projectTitle, researchHTML, schoolHTML, stopLine } from "./cards.js";
 import { boardHTML, follow, isShared, tie } from "./board.js";
 import { words } from "./copy.js";
 import { ORDER, STREETS, ZONES, ZONE_STREETS } from "./places.js";
@@ -31,6 +31,7 @@ import { footprint, kerbside, makeCab } from "./city-drive.js";
 import { makeFares, makeFireworks } from "./city-fares.js";
 import { COLOURS, makeBeacons } from "./city-beacons.js";
 import { makeSearch, pieces } from "./search.js";
+import { makeTramRide } from "./city-tram.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
 import { makeCoast } from "./city-coast.js";
 import { MINARET, STOPS, clearOf } from "./city-mosque.js";
@@ -50,7 +51,7 @@ const HTML = `
 <div class="front">
   <h1 id="hero-title"></h1>
   <p class="intro"></p>
-  <div class="menu"><button type="button" data-do="start"></button><button type="button" data-do="list"></button><button type="button" data-do="ask"></button></div>
+  <div class="menu"><button type="button" data-do="start"></button><button type="button" data-do="list"></button><button type="button" data-do="ask"></button><button type="button" data-do="tram"></button></div>
   <p class="keys"></p>
 </div>
 <div class="goal"><span class="tiles"></span><button type="button" data-do="lead"><span class="what"></span><small></small></button><p class="count" role="status"></p></div>
@@ -73,6 +74,7 @@ const HTML = `
 <div class="scope" hidden role="dialog"><header><h2 tabindex="-1"></h2><bdi lang="ar"></bdi></header><p class="about" aria-live="polite"></p><p class="turn"></p><div class="row"><button type="button" class="hot" data-do="stop"><i aria-hidden="true"></i><span></span></button><button type="button" data-do="hours"></button><button type="button" data-do="close"></button></div></div>
 <div class="tops" aria-hidden="true"><b>1</b><b>2</b><b>3</b></div>
 <form class="ask" hidden role="search"><header><h2 tabindex="-1"></h2><button type="button" data-do="close"></button></header><div class="line"><input type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120"></div><p class="tally" role="status"></p><p class="tries"></p><p class="why"></p><ol></ol><p class="about"></p></form>
+<section class="tour" hidden><ol></ol><div class="now"><h2 tabindex="-1"></h2><p class="when"></p><p class="what"></p><p class="by" aria-live="polite"></p></div><div class="row"><button type="button" class="hot" data-do="onward"></button><button type="button" data-do="alight"></button></div></section>
 <div class="black" aria-hidden="true"></div>
 <p class="hint"></p>`;
 
@@ -274,7 +276,7 @@ async function build(root, shell, lang) {
   }
 
   /* ---- state ---- */
-  let mode = "title"; // title, play, file, scope, ask
+  let mode = "title"; // title, play, file, scope, ask, tram
   let clock = 0;
   let hour = 0;
   let near = null;
@@ -297,6 +299,7 @@ async function build(root, shell, lang) {
   const sparks = makeFireworks(scene);
   const beacons = makeBeacons(scene);
   const search = makeSearch();
+  const line = makeTramRide(scene, spots);
   let answer = { asked: [], answers: [], total: 0 }; // what the city said last
   let marked = null; // the words to pick out in the file it led to
   let high = 0; // 0 in the street, 1 over the roofs
@@ -522,6 +525,7 @@ async function build(root, shell, lang) {
   }
 
   function move(dt) {
+    if (line.on) return aboard(dt);
     if (cab.on) return atTheWheel(dt);
     const [ix, iz] = wish();
     let len = Math.hypot(ix, iz);
@@ -661,7 +665,7 @@ async function build(root, shell, lang) {
       t.root.position.set(px + t.off, Math.sin(clock * 11 + t.s) * 0.004, pz);
       t.root.rotation.y = yaw;
       t.wheels.forEach((w) => (w.rotation.x += (t.now * dt) / 0.31));
-      t.root.visible = Math.hypot(px - eye.x, pz - eye.z) < 110 && !(cab.on && Math.hypot(px + t.off - eye.x, pz - eye.z) < 3) && (mode !== "file" || Math.abs(pz - current.look.z) > 7.5);
+      t.root.visible = Math.hypot(px - eye.x, pz - eye.z) < 110 && !line.on && !(cab.on && Math.hypot(px + t.off - eye.x, pz - eye.z) < 3) && (mode !== "file" || Math.abs(pz - current.look.z) > 7.5);
     }
   }
 
@@ -671,7 +675,7 @@ async function build(root, shell, lang) {
       sfx.horn(true);
     }
     besideCab();
-    cab.root.visible = mode === "title" || mode === "play" || (mode === "file" && (Math.abs(cab.c.z - current.look.z) > 7.5 || Math.sign(cab.c.x) !== Math.sign(current.look.x)));
+    cab.root.visible = mode === "title" || mode === "play" || mode === "tram" || (mode === "file" && (Math.abs(cab.c.z - current.look.z) > 7.5 || Math.sign(cab.c.x) !== Math.sign(current.look.x)));
     if (!cab.on) return;
     const dial = $(".meter b");
     const v = String(Math.round(Math.abs(cab.c.speed) * 3.6));
@@ -704,6 +708,7 @@ async function build(root, shell, lang) {
   function rides(dt) {
     const news = fares.update(dt, clock, cab.c, {
       driving: cab.on && mode === "play" && !ride.leave,
+      quiet: line.on, // no taxi to hail from the tram
       eye,
       calm: calm.matches,
       clear: (p) => mode !== "scope" && (mode !== "file" || Math.abs(p.z - current.look.z) > 7.5),
@@ -801,6 +806,7 @@ async function build(root, shell, lang) {
     const slim = cam.aspect < 0.9;
     if (mode === "scope") return glide(dt, snap);
     if (mode === "ask") return soar(dt, snap);
+    if (mode === "tram") return byTheWindow(dt, snap);
     if (mode === "title") {
       const s = Math.sin(clock * 0.09);
       wantEye.set(-0.9 + s * 0.5, 0.42, 2.9 - Math.cos(clock * 0.07) * 0.4);
@@ -937,7 +943,7 @@ async function build(root, shell, lang) {
       m.material.rotation = Math.sin(clock * 0.04 + d.z) * 0.06;
     }
     const z = mode === "title" ? 0 : you.z;
-    hour = set ?? damp(hour, mode === "scope" ? scope.hour : mode === "ask" ? 0 : smooth(-138, -164, z) * (1 - gala), gala > 0.02 ? 0.7 : 1.2, dt);
+    hour = set ?? damp(hour, mode === "scope" ? scope.hour : mode === "ask" ? 0 : line.on ? smooth(-143.5, -151, z) * 0.92 : smooth(-138, -164, z) * (1 - gala), gala > 0.02 ? 0.7 : 1.2, dt);
     sky.u.hour.value = hour;
     sky.u.time.value = clock;
     sea.u.time.value = clock;
@@ -951,7 +957,7 @@ async function build(root, shell, lang) {
     // one soft flash, never while someone reads, never with reduced motion
     cues.roof = mode === "scope" && Boolean(STOPS[scope.stop].roof);
     cues.calm = calm.matches;
-    cues.storm = !calm.matches && mode !== "file" && mode !== "scope" && mode !== "ask" && !sight && $(".cases").hidden && $(".card").hidden && $(".trove").hidden;
+    cues.storm = !calm.matches && mode !== "file" && mode !== "scope" && mode !== "ask" && mode !== "tram" && !sight && $(".cases").hidden && $(".card").hidden && $(".trove").hidden;
     coast.steam.mesh.visible = grade > 0;
     if (coast.step(dt, clock, cues)) thunder = clock + 1.7;
     if (thunder && clock > thunder) {
@@ -1026,6 +1032,12 @@ async function build(root, shell, lang) {
     });
     back.position.set(you.x + (eye.x - you.x) * 0.55, you.y + 2.7, you.z + (eye.z - you.z) * 0.55);
     back.intensity = mode === "title" ? 2.2 : 3.4 * (1 - hour * 0.5);
+    if (line.inside) {
+      // the lamps in the ceiling of the tram
+      back.position.set(0, 2.7, line.z - 1.6);
+      back.intensity = 4.2;
+    }
+    rain.u.roof.value = line.inside ? 1 : 0;
     rain.u.lamps.value.forEach((v, i) => order[i] && v.copy(order[i].p));
     const by = spots.map((s) => [s, Math.hypot(s.light.x - you.x, s.light.z - you.z)]).sort((a, b) => a[1] - b[1]);
     fills.forEach((l, i) => {
@@ -1038,6 +1050,191 @@ async function build(root, shell, lang) {
     for (const f of world.moving) f(clock, { x: you.x, z: you.z, calm: calm.matches, hear, ringing: mode !== "title" && (hour > 0.4 || seen.size === 8) });
   }
 
+  /* ---- the tram ---- */
+  const tour = { shot: 0, yaw: 0, turn: 0, tilt: 0, push: 0, lift: 0 };
+  function boardTram() {
+    if (mode === "title") begin();
+    if (mode !== "play" || cab.on || line.on) return;
+    finds.stow();
+    land();
+    current = null;
+    route = [];
+    after = null;
+    keys.clear();
+    stick.x = stick.y = 0;
+    if (sight) setSight(false);
+    clearTimeout(cutting);
+    root.classList.add("dark-cut");
+    cutting = setTimeout(() => {
+      mode = "tram";
+      root.dataset.mode = "tram";
+      // nothing may be left standing on the rails
+      if (cab.coming || Math.abs(cab.c.x) < 3) cab.put({ x: 4.02, z: -6, yaw: Math.PI });
+      hero.root.visible = false;
+      lit = 0;
+      torch.shine(lens3, ray, 0);
+      sfx.bell();
+      if (calm.matches || grade === 0) takeSeat();
+      else {
+        line.phase = "come";
+        tour.shot = 0;
+        root.classList.add("arrive");
+        aboard(0);
+      }
+      shoot(0.016, true);
+      root.classList.remove("dark-cut");
+    }, calm.matches ? 0 : 430);
+  }
+  function takeSeat() {
+    coast.tram.leave();
+    root.classList.remove("arrive");
+    line.board();
+    Object.assign(tour, { yaw: 0, turn: 0, tilt: 0, push: 0, lift: 0 });
+    $(".tour").hidden = false;
+    aboard(0);
+    fillTour();
+    $(".tour h2").focus({ preventScroll: true });
+    sfx.doors();
+  }
+  // in place of walking: the line carries you
+  function aboard(dt) {
+    you.x = 0;
+    if (line.phase === "come") {
+      // from the kerb: it comes down the wet street and stops
+      const was = tour.shot;
+      tour.shot = Math.min(1, tour.shot + dt / 3.6);
+      const nose = -5 + 34 * (1 - tour.shot) ** 2;
+      you.z = -8;
+      coast.tram.lend(nose);
+      puss.root.visible = false;
+      if (was < 1 && tour.shot === 1) cutTo(takeSeat);
+      return;
+    }
+    const news = line.update(dt, clock, { calm: calm.matches });
+    you.z = line.z;
+    you.y = 0;
+    puss.root.visible = true;
+    puss.root.position.copy(line.seat).add(line.car.position);
+    puss.root.rotation.y = 0.35; // it would rather watch you than the street
+    puss.update(dt, clock, 0);
+    Object.assign(kitty, { x: 1, z: you.z, speed: 0 });
+    if (news === "stop" || news === "end") sfx.doors();
+    if (news === "go") sfx.bell();
+    if (news) fillTour();
+    sfx.rails(line.v / 8, line.way);
+  }
+  const cutTo = (f) => {
+    clearTimeout(cutting);
+    root.classList.add("dark-cut");
+    cutting = setTimeout(() => {
+      f();
+      shoot(0.016, true);
+      root.classList.remove("dark-cut");
+    }, calm.matches ? 0 : 430);
+  };
+  const stopName = (i) => (i === line.stops.length - 1 ? w.zones[7][0] : line.stops[i].id === "lab" ? w.names.lab : line.stops[i].id === "inpt" ? w.zones[0][0] : line.stops[i].id);
+  // what is said at a stop comes from the same place as the files behind the doors
+  function fillTour() {
+    const { i, phase, stops, pass } = line;
+    const still = phase !== "ride";
+    const last = i === stops.length - 1;
+    const first = w.zones[[0, 1, 2, 4, 5, 6, 7][i]][1];
+    const t = $(".tour");
+    t.setAttribute("aria-label", w.tram.title);
+    t.dataset.phase = phase;
+    const say = (q, text) => {
+      const e = t.querySelector(q);
+      if (e.textContent !== text) e.textContent = text;
+    };
+    say("h2", still ? stopName(i) : w.tram.to(stopName(i)));
+    say(".when", still && last ? w.tram.end : first);
+    say(".what", still && !last ? stopLine(stops[i].id, lang) : "");
+    say(".by", pass ? (pass.look.x < 0 ? w.tram.left : w.tram.right)(nameOf(pass)) : "");
+    t.querySelector("ol").innerHTML = stops.map((s, k) => `<li class="${k < i ? "past" : k === i ? "here" : ""}"><button type="button" data-stop="${k}" aria-label="${esc(stopName(k))}"${k === i ? ' aria-current="step"' : ""} title="${esc(stopName(k))}"><i></i><span>${esc(w.tram.short[k])}</span></button></li>`).join("");
+    t.querySelector('[data-do="onward"]').textContent = phase === "end" ? w.answer : w.tram.next;
+    t.querySelector('[data-do="alight"]').textContent = phase === "end" ? w.tram.again : still ? w.tram.off : w.tram.leave;
+    line.write(still ? stopName(i) : w.tram.to(stopName(i)));
+  }
+  function rideTo(i) {
+    cutTo(() => {
+      line.jump(i, calm.matches);
+      aboard(0);
+      fillTour();
+    });
+  }
+  function onward() {
+    if (line.phase === "come") return cutTo(takeSeat); // no need to wait for it to stop
+    if (!line.inside) return;
+    if (line.phase === "end") return travel(line.stops.at(-1).spot);
+    if (line.phase === "stop") {
+      line.go();
+      sfx.bell();
+      return fillTour();
+    }
+    // already rolling: straight to the stop it is on its way to
+    rideTo(line.i);
+  }
+  function alight() {
+    if (!line.inside) return;
+    if (line.phase === "end") return cutTo(takeSeat);
+    const s = line.stops[line.i].spot;
+    travel(line.phase === "stop" ? s : { ...s, pos: v3.set(s.pos.x, 0, clamp(line.z, -146, 8)).clone() }, line.phase === "stop");
+  }
+  // back on your feet; where you stand is up to the caller
+  function stepDown() {
+    line.leave();
+    $(".tour").hidden = true;
+    root.classList.remove("arrive");
+    hero.root.visible = puss.root.visible = true;
+    sfx.rails(0, 0);
+  }
+  function byTheWindow(dt, snap) {
+    const slim = cam.aspect < 0.9;
+    let f = slim ? 66 : 56;
+    if (line.phase === "come") {
+      eye.set(-3.1, 1.15 + tour.shot * 0.25, -15.5 - tour.shot * 0.6);
+      const nose = -5 + 34 * (1 - tour.shot) ** 2;
+      aim.set(0.1, 1.75, Math.min(nose, 6));
+      f = slim ? 58 : 44;
+      snap = true;
+    } else {
+      const { spot } = line.stops[line.i];
+      const end = line.i === line.stops.length - 1;
+      const gap = line.z - line.stops[line.i].z;
+      const side = end ? 0 : Math.sign(spot.look.x);
+      // ahead down the street, then round to whatever is outside
+      const there = end ? 0 : Math.atan2(spot.look.x * 0.96, line.z - spot.look.z);
+      const near = 1 - smooth(1.5, 11, gap);
+      let yaw = side * 0.5;
+      if (line.pass) yaw = Math.sign(line.pass.look.x) * clamp(Math.atan2(7.6, line.z - line.pass.look.z), 0.72, 1.3); // follow the window as it goes by
+      yaw += (there - yaw) * near;
+      const tilt = (spot.wide && near > 0.5 ? 0.09 : 0) - (slim ? 0.2 : 0.075);
+      const k = snap || calm.matches ? 1 : 1 - Math.exp(-dt * 2.6);
+      tour.yaw += (yaw - tour.yaw) * k;
+      tour.tilt += (tilt - tour.tilt) * k;
+      // a look round by hand, which fades when it is let go
+      look.idle += dt;
+      for (const [q, by] of [["ArrowLeft", -1], ["ArrowRight", 1]]) if (keys.has(q)) (tour.push += by * dt * 1.4), (look.idle = 0);
+      tour.push = clamp(tour.push, -2.6, 2.6);
+      if (!drag && look.idle > 2.5) {
+        tour.push = damp(tour.push, 0, 1.6, dt);
+        tour.lift = damp(tour.lift, 0, 1.6, dt);
+      }
+      const a = tour.yaw + tour.push;
+      const e = tour.tilt + tour.lift;
+      const sway = calm.matches ? 0 : line.v / 8;
+      eye.set(-Math.sin(a) * 0.34 + Math.sin(clock * 1.7) * 0.012 * sway, 1.96 + Math.sin(clock * 6.3) * 0.005 * sway, line.z);
+      aim.set(eye.x + Math.sin(a) * Math.cos(e) * 5, eye.y + Math.sin(e) * 5, eye.z - Math.cos(a) * Math.cos(e) * 5);
+    }
+    fov += (f - fov) * (snap ? 1 : 1 - Math.exp(-dt * 3));
+    cam.position.copy(eye);
+    cam.lookAt(aim);
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
+    lens.blur = damp(lens.blur, 0, snap ? 60 : 3, snap ? 1 : dt);
+    lens.shade = GRADES[grade].shade;
+  }
+
   /* ---- on screen ---- */
   const radar = $(".radar").getContext("2d");
   const FRAME = outline(83);
@@ -1048,6 +1245,7 @@ async function build(root, shell, lang) {
     near = mode === "play" ? [...spots, ...finds.items.filter((i) => i.taken < 0)].filter((s) => Math.hypot(s.pos.x - you.x, s.pos.z - you.z) < (s.kind === "phone" ? 3 : 2.4)).sort((a, b) => a.pos.distanceTo(hero.root.position) - b.pos.distanceTo(hero.root.position))[0] ?? null : null;
     if (cab.on) near = mode === "play" ? { id: "out", kind: "out", to: spots.map((s) => [s, Math.hypot(s.pos.x - you.x, s.pos.z - you.z)]).filter(([, d]) => d < 9).sort((a, b) => a[1] - b[1])[0]?.[0] ?? null } : null;
     else if (!near && mode === "play" && !cab.coming && Math.hypot(cab.c.x - you.x, cab.c.z - you.z) < 5.8) near = ride.spot;
+    if (mode === "play" && !cab.on && (!near || near === ride.spot) && Math.hypot(line.spot.pos.x - you.x, line.spot.pos.z - you.z) < 2.1) near = line.spot;
     if (!near && mode === "play" && !cab.on && !cab.coming && !fares.aboard) near = fares.waiting().find((i) => Math.hypot(i.x - you.x, i.z - you.z) < 2.2) ?? null;
     const act = $(".act");
     act.classList.toggle("show", Boolean(near) && !route.length && !(cab.on && !touch && !near.to && Math.abs(cab.c.speed) > 2));
@@ -1060,7 +1258,7 @@ async function build(root, shell, lang) {
     }
     if (near && near.kind !== "out" && act.dataset.id !== near.id) {
       act.dataset.id = near.id;
-      act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "fare" ? w.fares.wave : near.kind === "phone" ? w.answer : near.kind === "scope" ? w.scope.look : near.kind === "find" ? w.pickUp(w.finds[near.id].name) : w.lookInside(nameOf(near));
+      act.querySelector("span").textContent = near.kind === "case" ? w.openCase(nameOf(near)) : near.kind === "fare" ? w.fares.wave : near.kind === "tram" ? w.tram.menu : near.kind === "phone" ? w.answer : near.kind === "scope" ? w.scope.look : near.kind === "find" ? w.pickUp(w.finds[near.id].name) : w.lookInside(nameOf(near));
     }
     const p = $(".pin");
     v.copy(goal.look).setY(goal.kind === "phone" ? 3.5 : 4);
@@ -1199,6 +1397,8 @@ async function build(root, shell, lang) {
     $('.menu [data-do="start"]').textContent = w.start;
     $('.menu [data-do="list"]').textContent = w.list;
     $('.menu [data-do="ask"]').textContent = w.ask.menu;
+    $('.menu [data-do="tram"]').textContent = w.tram.menu;
+    if (line.inside) fillTour();
     for (const [name, key, full] of [["query", "ask", w.ask.title], ["open-list", "board", w.list], ["bag", "bag", w.bag], ["torch", "torch", w.torch], ["sense", "sight", w.sight], ["snap", "card", w.card], ["hail", "taxi", w.cab.call]]) {
       const b = $(`.${name}`);
       b.querySelector("span").textContent = b.title = w.belt[key];
@@ -1391,6 +1591,7 @@ async function build(root, shell, lang) {
     if (s.kind === "cab") return Math.hypot(s.pos.x - you.x, s.pos.z - you.z) < 2.6 ? getIn() : walkTo(s);
     if (s.kind === "out") return getOut(s.to);
     if (s.kind === "fare") return taxi();
+    if (s.kind === "tram") return boardTram();
     finds.stow();
     land();
     current = s;
@@ -1418,6 +1619,7 @@ async function build(root, shell, lang) {
     h.focus({ preventScroll: true });
   }
   function close() {
+    if (mode === "tram") return line.phase === "come" ? onward() : line.phase === "end" ? travel(line.stops.at(-1).spot, false) : alight();
     if (mode === "scope" || mode === "ask") return lookBack();
     if (mode !== "file") return;
     $(".file").hidden = $(".hold").hidden = true;
@@ -1504,6 +1706,7 @@ async function build(root, shell, lang) {
     root.classList.add("dark-cut");
     cutting = setTimeout(() => {
       coast.tram.leave();
+      if (line.on) stepDown();
       if (cab.on) {
         // it drops you off
         cab.put(kerbside(s.pos.x, s.pos.z + 3.4));
@@ -1724,6 +1927,7 @@ async function build(root, shell, lang) {
       marked = { at: a.at, found: a.found };
       return;
     }
+    if (b.dataset.stop) return rideTo(Number(b.dataset.stop));
     if (b.dataset.find) {
       showBag(false);
       const s = finds.items.find((i) => i.id === b.dataset.find);
@@ -1736,7 +1940,7 @@ async function build(root, shell, lang) {
       sfx.clunk();
       return trace(thread === tool ? null : tool);
     }
-    ({ start: begin, ask: rise, sight: () => setSight(), torch: () => setTorch(), card: takeCard, taxi, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, stop: () => goStop(scope.stop + 1), hours: () => {
+    ({ start: begin, ask: rise, tram: boardTram, onward, alight, sight: () => setSight(), torch: () => setTorch(), card: takeCard, taxi, bag: () => showBag($(".trove").hidden), cardClose: () => showCard(false), list: () => list(), open: () => near && open(near), flip, close, stop: () => goStop(scope.stop + 1), hours: () => {
       scope.hour = 1 - scope.hour;
       fillScope();
     }, next: () => travel(nextCase()), lead: () => walkTo(goal) })[b.dataset.do]?.();
@@ -1759,6 +1963,17 @@ async function build(root, shell, lang) {
       e.preventDefault();
       return rise();
     }
+    if (mode === "tram") {
+      if (/^Arrow(Left|Right)$/.test(k)) {
+        e.preventDefault();
+        keys.add(k);
+      } else if ((k === " " || k === "Enter") && !e.target.closest("button, a")) {
+        e.preventDefault();
+        if (!e.repeat) onward();
+      } else if (k === "e") alight();
+      return;
+    }
+    if (k === "r" && mode === "play") return boardTram();
     if (k === "l" && mode === "play") return list(true);
     if (k === "b" && mode === "play") return showBag(true);
     if (k === "f" && mode === "play") return cab.on ? undefined : setTorch();
@@ -1820,6 +2035,14 @@ async function build(root, shell, lang) {
       drag.y = e.clientY;
       return;
     }
+    if (mode === "tram") {
+      tour.push -= (e.clientX - drag.x) * 0.0046;
+      tour.lift = clamp(tour.lift + (e.clientY - drag.y) * 0.003, -0.35, 0.35);
+      look.idle = 0;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      return;
+    }
     if (mode !== "play") return;
     look.yaw -= (e.clientX - drag.x) * 0.0052;
     look.pitch = clamp(look.pitch + (e.clientY - drag.y) * 0.003, -0.22, 0.85);
@@ -1872,7 +2095,7 @@ async function build(root, shell, lang) {
   let frames = 0;
   let ringAt = 0;
   let rainAt = 0;
-  const hidden = [cab.spray, torch.chalk, torch.beam, rain.mesh, drops.mesh, ...wetParts, sea.mesh, ...mist, coast.steam.mesh];
+  const hidden = [line.car, cab.spray, torch.chalk, torch.beam, rain.mesh, drops.mesh, ...wetParts, sea.mesh, ...mist, coast.steam.mesh];
   function step(dt) {
     clock += dt;
     move(dt);
@@ -1889,7 +2112,7 @@ async function build(root, shell, lang) {
     sense(dt);
     hud(dt);
     tops();
-    if (sfx.on) sfx.music({ hour, open: cab.on ? 0.7 : (current?.door?.open ?? 0) }); // the car has a radio
+    if (sfx.on) sfx.music({ hour, open: cab.on || line.inside ? 0.7 : (current?.door?.open ?? 0) }); // the car has a radio
     if (sfx.on && clock > rainAt) {
       rainAt = clock + 0.6;
       sfx.rain(0.075 * rain.u.amount.value);
@@ -1901,6 +2124,12 @@ async function build(root, shell, lang) {
   }
   function draw() {
     film.uniforms.time.value = clock;
+    const glass = lens.mix.uniforms;
+    lens.glass = line.inside;
+    glass.car.value.copy(line.car.position);
+    glass.time.value = calm.matches ? 40 : clock;
+    glass.run.value = line.v / 8;
+    glass.wet.value = 0.55 + rain.u.amount.value * 0.45;
     sky.mesh.position.copy(cam.position);
     cam.updateMatrixWorld();
     probes.at(eye.z - hour * 40);
@@ -1938,12 +2167,12 @@ async function build(root, shell, lang) {
     draw();
     frames++;
     // not while something is being read or flown through, and not counted as a slow frame
-    if (views.length && frames % 24 === 0 && flight < 0 && mode !== "file" && mode !== "scope" && mode !== "ask") {
+    if (views.length && frames % 24 === 0 && flight < 0 && mode !== "file" && mode !== "scope" && mode !== "ask" && mode !== "tram") {
       reflect();
       last = performance.now();
     }
     // then the rooms behind the doors, one at a time
-    if (!views.length && frames % 24 === 12 && mode !== "file" && mode !== "ask" && spots.some((s) => s.door?.furnish())) last = performance.now();
+    if (!views.length && frames % 24 === 12 && mode !== "file" && mode !== "ask" && mode !== "tram" && spots.some((s) => s.door?.furnish())) last = performance.now();
     // too slow for a second and a half? take a simpler picture
     slow = raw > 0.03 ? slow + Math.min(raw, 0.4) : Math.max(0, slow - raw * 2);
     if (slow > 1.6 && grade > 0 && frames > (raw > 0.15 ? 5 : 40)) {

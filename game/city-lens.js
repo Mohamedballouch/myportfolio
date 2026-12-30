@@ -1,6 +1,7 @@
 // The lens between the city and the screen. It reads how far away everything is, and uses that for three things:
 // soft shadow where surfaces meet, a shallow focus for the film shots, and the machine's view of the street.
 import * as THREE from "three";
+import { HALF, NOSE, SILL, TOP } from "./city-tram.js";
 import { Pass, FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 
 const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }";
@@ -17,6 +18,7 @@ export class Lens extends Pass {
     this.shade = 1; // how strong the soft shadow is; 0 leaves it out
     this.blur = 0; // how shallow the focus is
     this.focus = 5;
+    this.glass = false; // looking out through wet windows
     this.scan = 0; // the machine's view, 0 to 1
     const eye = { tDepth: { value: null }, proj: { value: new THREE.Vector2() }, near: { value: cam.near }, far: { value: cam.far } };
     const half = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -48,6 +50,7 @@ export class Lens extends Pass {
         ...eye,
         tDiffuse: { value: null }, tShade: { value: null }, shade: { value: 1 }, focus: { value: 5 }, blur: { value: 0 }, px: { value: new THREE.Vector2() },
         scan: { value: 0 }, reach: { value: 0 }, sensor: { value: new THREE.Vector3() }, toWorld: { value: new THREE.Matrix4() },
+        car: { value: new THREE.Vector3() }, wet: { value: 1 }, run: { value: 0 }, time: { value: 0 },
       },
       `${DEPTH} uniform sampler2D tDiffuse, tShade; uniform float shade, focus, blur, scan, reach; uniform vec2 px; uniform vec3 sensor; uniform mat4 toWorld; varying vec2 vUv;
       vec3 at(vec2 uv){ vec3 c = min(texture2D(tDiffuse, uv).rgb, vec3(14.));
@@ -58,8 +61,48 @@ export class Lens extends Pass {
         return c; }
       float coc(float z){ return clamp(abs(z - focus) / z * blur, 0., 1.); }
       vec3 heat(float k){ return mix(mix(vec3(1.,.82,.25), vec3(.10,.95,.80), smoothstep(0., .34, k)), vec3(.38,.30,1.), smoothstep(.34, 1., k)); }
+      #ifdef GLASS
+      // rain on the windows of the tram: every drop is a small lens that shows the street upside down
+      uniform vec3 car; uniform float wet, run, time;
+      vec3 rnd(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+      vec3 bead(vec2 d, float r){ r = max(r, .001); float l = length(d) / r; return vec3(d / r, 1.) * smoothstep(1., .72, l); }
+      vec3 still(vec2 q, float n, float often){
+        vec2 id = floor(q * n), f = fract(q * n) - .5; vec3 h = rnd(id + n);
+        float life = fract(h.z * 7. + time * (.018 + h.x * .03));
+        return bead(f - (h.xy - .5) * .55, (.1 + h.z * .2) * smoothstep(0., .12, life) * smoothstep(1., .75, life)) * step(h.x, often);
+      }
+      vec3 runs(vec2 q, float n){
+        q.x -= (2.7 - q.y) * run * .7; // the wind of the ride pushes them back
+        float col = floor(q.x * n); vec3 h = rnd(vec2(col, n)); float x = fract(q.x * n) - .5 - (h.x - .5) * .5 - sin(q.y * 9. + h.z * 40.) * .06;
+        float fall = time * (.10 + h.y * .16) + h.z * 9., y = fract(q.y * .62 + fall), slip = y - .12 - .02 * sin(fall * 25.);
+        vec3 head = bead(vec2(x, slip * n * 1.35), .2 + h.y * .1);
+        float up = slip * n * 1.6; vec2 g = vec2(x, fract(up * 1.8) - .5);
+        vec3 tail = bead(g, .13 * smoothstep(8., 1., up)) * step(.3, up);
+        return (head + tail * (1. - head.z)) * step(h.x, .55);
+      }
+      vec3 window(vec3 c){
+        vec3 v = (toWorld * vec4(P(vUv), 0.)).xyz; float far0 = length(v); vec3 d = v / far0; d.x += step(abs(d.x), 1e-5) * 1e-4; vec3 e = toWorld[3].xyz - car;
+        float t = (sign(d.x) * HALF - e.x) / d.x, tz = d.z < 0. ? (-NOSE - e.z) / d.z : 1e5;
+        vec2 q = vec2(e.z + d.z * t, e.y + d.y * t); if (tz < t) { t = tz; q = vec2(e.x + d.x * t + 9., e.y + d.y * t); }
+        if (far0 < t + .04 || q.y < SILL || q.y > TOP) return c;
+        vec3 w = still(q, 17., .42); vec3 a = still(q + 3.1, 34., .4); w = mix(a, w, w.z); a = runs(q, 6.5); w = mix(w, a, a.z);
+        float m = w.z * wet; vec2 n = w.xy;
+        float fog = smoothstep(.34, 0., q.y - SILL) * .5 + smoothstep(.2, 0., TOP - q.y) * .25;
+        vec2 o = px * 5.;
+        vec3 soft = (at(vUv + o) + at(vUv - o) + at(vUv + vec2(o.x, -o.y)) + at(vUv + vec2(-o.x, o.y))) * .25;
+        c = mix(c, soft * .82 + vec3(.012, .016, .017), fog);
+        vec3 bent = at(clamp(vUv - n * vec2(.045, .075) * min(1.6, 1.4 / t), .002, .998)) * (.72 + .5 * n.y) + vec3(.9, .95, .9) * pow(max(0., dot(n, vec2(-.5, .62))), 7.) * .55;
+        c = mix(c, bent, m * .94);
+        // the lit ceiling, faint in the glass
+        float line = (q.y - 2.36 - .02 * sin(q.x)) * 26.;
+        return c + vec3(.055, .05, .04) * exp(-line * line) + vec3(.004, .0045, .004);
+      }
+      #endif
       void main(){
         vec3 c = at(vUv);
+        #ifdef GLASS
+        c = window(c);
+        #endif
         #ifdef FOCUS
         float z0 = Z(vUv), c0 = coc(z0), n = 1., turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832;
         for (int i = 1; i < 34; i++) {
@@ -86,7 +129,7 @@ export class Lens extends Pass {
         #endif
         gl_FragColor = vec4(c, 1.);
       }`,
-      { BOKEH: "15." },
+      { BOKEH: "15.", HALF: HALF.toFixed(2), NOSE: NOSE.toFixed(2), SILL: (SILL + 0.025).toFixed(3), TOP: TOP.toFixed(2) },
     );
     this.fs = new FullScreenQuad();
   }
@@ -121,6 +164,7 @@ export class Lens extends Pass {
     this.want("SHADE", this.shade > 0);
     this.want("FOCUS", this.blur > 0.02);
     this.want("SCAN", this.scan > 0.001);
+    this.want("GLASS", this.glass);
     if (this.shade > 0) {
       this.pass(renderer, this.ao, this.a);
       const s = this.smooth.uniforms;

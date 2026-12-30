@@ -364,3 +364,17 @@ test("ask the city: real sentences, best door first, honest when there is nothin
   assert.ok(slip("azure", "azrue") && slip("azure", "azur") && slip("azure", "azura") && !slip("azure", "aws"));
   assert.equal(stem("évaluation"), stem("evaluated"));
 });
+
+test("the tram: every stop says something true, in both languages", async () => {
+  const { LINE } = await import("../game/city-tram.js");
+  const { stopLine } = await import("../game/cards.js");
+  assert.deepEqual(LINE.slice(1, 5), [...experience].reverse().map((e) => e.company)); // the order it happened in
+  assert.equal(LINE[0], "inpt");
+  assert.equal(LINE.at(-1), "phone");
+  const source = JSON.stringify({ experience, education, publications });
+  for (const l of languages) {
+    assert.equal(words[l].tram.short.length, LINE.length);
+    for (const id of LINE.slice(0, -1)) for (const part of stopLine(id, l).split(", ")) assert.ok(source.includes(part) || source.includes(`"year":${part}`), part);
+    for (const f of ["to", "left", "right"]) assert.ok(words[l].tram[f]("X").endsWith("X"));
+  }
+});

@@ -115,7 +115,7 @@ export function makeFares(scene, spots) {
       fares.aboard = null;
     },
     // returns what just happened: somebody got in, or arrived
-    update(dt, clock, cab, { driving, eye, calm, clear }) {
+    update(dt, clock, cab, { driving, quiet, eye, calm, clear }) {
       let news = null;
       const still = driving && Math.abs(cab.speed) < 0.9;
       const free = fares.waiting();
@@ -151,7 +151,7 @@ export function makeFares(scene, spots) {
         }
         const here = i.phase === "in" || i.phase === "out" || (i.phase === "wait" && free.includes(i));
         i.fig.root.visible = here && Math.abs(i.pz - eye.z) < 90 && Math.hypot(i.px - eye.x, i.pz - eye.z) > 1.6 && clear({ x: i.px, z: i.pz });
-        i.mark.visible = i.fig.root.visible && i.phase === "wait" && !fares.aboard;
+        i.mark.visible = i.fig.root.visible && i.phase === "wait" && !fares.aboard && !quiet;
         const y = Math.abs(i.px) > 5.1 && i.pz > -153 ? KERB : i.pz < -166 ? KERB : 0;
         i.fig.root.position.set(i.px, y, i.pz);
         i.fig.root.rotation.y = i.yaw;
