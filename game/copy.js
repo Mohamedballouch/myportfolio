@@ -25,6 +25,7 @@ export const words = {
     ],
     passage: ["The lantern passage", "No cases in here. Something else, maybe."],
     souk: ["The souk", "Rugs, slippers, tagines, and tea poured from high up"],
+    square: ["Zevaco’s globe", (time) => `Here since 1975. By the medina clock, it is ${time} in Casablanca.`],
     torch: "Torch",
     belt: { ask: "Ask", board: "Cases", bag: "Souvenirs", torch: "Torch", sight: "Scan", card: "Postcard", taxi: "Taxi" },
     ask: {
@@ -119,7 +120,7 @@ export const words = {
     },
     sight: "Machine view",
     sightNote: "Every point is a distance from the detective. The names come from the scene itself: no AI model is running.",
-    kinds: { person: "person", cat: "cat", car: "car", taxi: "taxi", tram: "tram", moped: "moped", palm: "palm", lamp: "street lamp", cart: "orange juice", fountain: "fountain", stall: "stall", tea: "mint tea", gate: "old city gate", flag: "flag", case: "case" },
+    kinds: { person: "person", cat: "cat", car: "car", taxi: "taxi", tram: "tram", moped: "moped", palm: "palm", lamp: "street lamp", cart: "orange juice", fountain: "fountain", stall: "stall", tea: "mint tea", gate: "old city gate", globe: "globe", clock: "clock tower", pigeon: "pigeon", flag: "flag", case: "case" },
     card: "Postcard",
     cardTitle: "Your postcard",
     cardAlt: "A postcard with the picture you just took of the 3D city",
@@ -198,6 +199,7 @@ export const words = {
     ],
     passage: ["Le passage aux lanternes", "Pas de dossier ici. Autre chose, peut-être."],
     souk: ["Le souk", "Des tapis, des babouches, des tajines, et du thé versé de haut"],
+    square: ["La coupole de Zevaco", (time) => `Ici depuis 1975. À l’horloge de la médina, il est ${time} à Casablanca.`],
     torch: "Lampe",
     belt: { ask: "Demander", board: "Dossiers", bag: "Souvenirs", torch: "Lampe", sight: "Scan", card: "Carte", taxi: "Taxi" },
     ask: {
@@ -292,7 +294,7 @@ export const words = {
     },
     sight: "Vue machine",
     sightNote: "Chaque point est une distance depuis le détective. Les noms viennent de la scène elle-même : aucun modèle d’IA ne tourne.",
-    kinds: { person: "personne", cat: "chat", car: "voiture", taxi: "taxi", tram: "tramway", moped: "mobylette", palm: "palmier", lamp: "lampadaire", cart: "jus d’orange", fountain: "fontaine", stall: "étal", tea: "thé à la menthe", gate: "porte de la médina", flag: "drapeau", case: "dossier" },
+    kinds: { person: "personne", cat: "chat", car: "voiture", taxi: "taxi", tram: "tramway", moped: "mobylette", palm: "palmier", lamp: "lampadaire", cart: "jus d’orange", fountain: "fontaine", stall: "étal", tea: "thé à la menthe", gate: "porte de la médina", globe: "coupole", clock: "tour de l’horloge", pigeon: "pigeon", flag: "drapeau", case: "dossier" },
     card: "Carte postale",
     cardTitle: "Votre carte postale",
     cardAlt: "Une carte postale avec la photo que vous venez de prendre de la ville en 3D",

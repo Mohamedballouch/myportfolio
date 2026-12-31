@@ -32,6 +32,7 @@ import { makeFares, makeFireworks } from "./city-fares.js";
 import { COLOURS, makeBeacons } from "./city-beacons.js";
 import { makeSearch, pieces } from "./search.js";
 import { makeTramRide } from "./city-tram.js";
+import { EDGE, FLOOR, GLOBE, SOUTH, TOWER, clockAt, holed } from "./city-square.js";
 import { GOAL, makeGoal, zoneAt } from "./city-goal.js";
 import { CORNERS, makeKeeper } from "./keeper.js";
 import { makeSky, makeSea, makeRain, makeSplashes, makeMirror, makeMist, makeFilm } from "./city-sky.js";
@@ -173,6 +174,13 @@ async function build(root, shell, lang) {
     scene.add(m);
     wetParts.push(m);
   }
+  {
+    const m = new THREE.Mesh(holed(...FLOOR), mirror.mat);
+    m.position.y = KERB + 0.006;
+    m.renderOrder = 1;
+    scene.add(m);
+    wetParts.push(m);
+  }
   const probes = makeProbes(renderer, scene);
   const finds = makeFinds(scene, world.finds);
   const mist = makeMist(scene);
@@ -208,12 +216,24 @@ async function build(root, shell, lang) {
     scene.add(k.root);
     return { ...k, taxi, s: at * 300, dir, v: 8, now: 8, off: 0, fed: 0, box: [] };
   });
-  // the road: down the boulevard, round the corner, along the sea
+  // the road: out of a side street by the square, down the boulevard, round the corner, along the sea
   const LEN = 74 - CORNER;
+  const SIDE = 40;
+  const TURN = 59; // where the side street has joined the boulevard
   const place = (t) => {
-    let s = ((t.s % 330) + 330) % 330;
-    if (t.dir < 0) s = 330 - s;
+    const all = 330 + SIDE;
+    let s = ((t.s % all) + all) % all;
+    if (t.dir < 0) s = all - s;
+    s -= SIDE;
     const lane = t.dir > 0 ? 1.75 : -1.75;
+    if (s < 74 - TURN) {
+      const R = 10 - lane;
+      const u = 74 - TURN - s;
+      const bend = (10 * Math.PI) / 2;
+      if (u > bend) return [10 + u - bend, TURN + R, t.dir > 0 ? -Math.PI / 2 : Math.PI / 2];
+      const ang = u / 10;
+      return [10 - Math.cos(ang) * R, TURN + Math.sin(ang) * R, t.dir > 0 ? Math.PI + ang : ang];
+    }
     const r = 4;
     const a = LEN - r;
     if (s < a) return [lane, 74 - s, t.dir > 0 ? Math.PI : 0];
@@ -324,7 +344,13 @@ async function build(root, shell, lang) {
       const x = x0 + (x1 - x0) * k;
       const z = z0 + (z1 - z0) * k;
       // the lantern passage is the one place where you can step off the street
-      if (Math.abs(x) > 8.55 && z > -152.4 && !(x < 0 && x > -16 && Math.abs(z + 80) < (x > -9.8 && x < -8.9 ? 1.2 : 1.7))) {
+      const open = x < 0 && z > EDGE + 0.5; // the square
+      if (Math.abs(x) > (open ? 36 : 8.55) && z > -152.4 && !(x < 0 && x > -16 && Math.abs(z + 80) < (x > -9.8 && x < -8.9 ? 1.2 : 1.7))) {
+        f = (i - 1) / 14;
+        break;
+      }
+      // nor among the ribs of the globe
+      if (open && Math.hypot(x - GLOBE.x, z - GLOBE.z) < 6.9) {
         f = (i - 1) / 14;
         break;
       }
@@ -584,7 +610,7 @@ async function build(root, shell, lang) {
     const vx = Math.sin(you.yaw) * you.speed * dt;
     const vz = Math.cos(you.yaw) * you.speed * dt;
     const nx = clamp(you.x + vx, -33, 33);
-    const nz = clamp(you.z + vz, -176.5, 11.4);
+    const nz = clamp(you.z + vz, -176.5, SOUTH);
     const stuck = blocked(you.x, you.z);
     if (coast.tram.inside(nx, nz)) held = 0; // let the tram go by
     else {
@@ -902,7 +928,7 @@ async function build(root, shell, lang) {
       const a = (1 - e) * (1 - e);
       const b = 2 * e * (1 - e);
       const c = e * e;
-      eye.set(-3 * a + 2.4 * b + wantEye.x * c, 27 * a + 14 * b + wantEye.y * c, 48 * a + 24 * b + wantEye.z * c);
+      eye.set(5 * a + 2.4 * b + wantEye.x * c, 26 * a + 14 * b + wantEye.y * c, 70 * a + 26 * b + wantEye.z * c);
       const g = smooth(0.35, 1, flight);
       aim.set(wantAim.x * g, 7 + (wantAim.y - 7) * g, -46 + (wantAim.z + 46) * g);
       if (flight === 1) land();
@@ -1054,7 +1080,7 @@ async function build(root, shell, lang) {
       // what is held up stands right under this light
       l.intensity = 10 * (1 - hour * 0.6) * smooth(17, 8, by[i][1]) * (1 - 0.72 * (by[i][0].item?.held ?? 0)) * (1 + inside);
     });
-    for (const f of world.moving) f(clock, { x: you.x, z: you.z, calm: calm.matches, hear, ringing: mode !== "title" && (hour > 0.4 || seen.size === 8) });
+    for (const f of world.moving) f(clock, { x: you.x, z: you.z, calm: calm.matches, hear, flutter: () => sfx.wings(), ringing: mode !== "title" && (hour > 0.4 || seen.size === 8) });
   }
 
   /* ---- the tram ---- */
@@ -1480,6 +1506,15 @@ async function build(root, shell, lang) {
     g.fillStyle = "#3b5a55";
     g.fillRect(-5, -153, 10, 240);
     g.fillRect(-90, -166, 180, 12);
+    g.fillStyle = "#28423f";
+    g.fillRect(-36, EDGE, 28, 47);
+    g.strokeStyle = "#c98a3c";
+    g.lineWidth = 0.9;
+    g.beginPath();
+    g.arc(GLOBE.x, GLOBE.z, GLOBE.well, 0, 7);
+    g.stroke();
+    g.fillStyle = "#f6e7c4";
+    g.fillRect(TOWER.x - 2, TOWER.z - 2, 4, 4);
     for (const s of spots) {
       const c = s.kind === "case";
       g.fillStyle = s === goal ? "#ffd21f" : c ? (seen.has(s.id) ? "#7fae9b" : "#f6e7c4") : s.kind === "phone" ? "#ff6b57" : "#7a938c";
@@ -1522,7 +1557,7 @@ async function build(root, shell, lang) {
       g.stroke();
     }
     // the passage is off the street and the souk has one pavement to itself, so they have their own names
-    const here = you.x < -9.4 && Math.abs(you.z + 80) < 2 ? ZONES.length : you.x < -5.2 && you.z < -129 && you.z > -148 ? ZONES.length + 1 : ZONES.findIndex(([a, b]) => you.z <= a && you.z > b);
+    const here = you.z > ZONES[0][0] ? ZONES.length + 2 : you.x < -9.4 && Math.abs(you.z + 80) < 2 ? ZONES.length : you.x < -5.2 && you.z < -129 && you.z > -148 ? ZONES.length + 1 : ZONES.findIndex(([a, b]) => you.z <= a && you.z > b);
     if (here >= 0 && here !== zone && flight < 0) {
       zone = here;
       zoneTimer = 5.2;
@@ -1567,7 +1602,7 @@ async function build(root, shell, lang) {
     world.progress(laid, bag.size);
   }
   function nameZone() {
-    const [name, about] = [...w.zones, w.passage, w.souk][zone];
+    const [name, about] = [...w.zones, w.passage, w.souk, [w.square[0], w.square[1](clockAt().text)]][zone];
     $(".place strong").textContent = name;
     $(".place span").textContent = about;
     const [street, arabic] = STREETS[ZONE_STREETS[zone]];
@@ -1985,6 +2020,7 @@ async function build(root, shell, lang) {
       ...traffic.filter((k) => k.root.visible).map((k) => ({ kind: k.taxi ? "taxi" : "car", at: at(k.root), size: box(k.root) })),
       ...fares.items.filter((i) => i.fig.root.visible).map((i) => ({ kind: "person", at: at(i.fig.root), size: i.fig.hooded ? person : [1.1, 2.15, 1.1] })),
       ...(cab.on || !cab.root.visible ? [] : [{ kind: "taxi", at: at(cab.root), size: box(cab.root) }]),
+      ...(you.z > -10 ? world.square.birds : []).map((b) => ({ kind: "pigeon", at: [b.p.x, b.p.y - 0.1, b.p.z], size: [0.3, 0.26, 0.36] })),
       { kind: "cat", at: at(puss.root), size: [0.34, 0.42, 0.44] },
       { kind: "tram", at: [coast.tram.t.x, 0.1, -163.6], size: [26, 3.4, 2.6] },
       ...spots.filter((s) => s.kind !== "scope").map((s) => ({ kind: "case", at: [s.look.x, KERB, s.look.z], size: s.kind === "phone" ? [1.2, 2.7, 1.2] : s.wide ? [1, 5.4, 3] : [1, 3.1, 3], name: nameOf(s) })),

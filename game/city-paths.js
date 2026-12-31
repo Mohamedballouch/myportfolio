@@ -11,7 +11,7 @@ export function makePaths(colliders) {
   const X0 = -33.5;
   const Z0 = -177;
   const NX = 134;
-  const NZ = 378;
+  const NZ = 450;
   let cost = null;
   function survey() {
     cost = new Float32Array(NX * NZ);
@@ -44,7 +44,8 @@ export function makePaths(colliders) {
     const first = nearestFree(from.x, from.z);
     const to = nearestFree(p.x, p.z);
     if (first < 0 || to < 0) return [[p.x, p.z]];
-    const dist = new Float32Array(NX * NZ).fill(1e9);
+    const dist = new Float64Array(NX * NZ).fill(1e9); // rounded distances would be "improved" for ever
+    const done = new Uint8Array(NX * NZ);
     const prev = new Int32Array(NX * NZ).fill(-1);
     const tx = to % NX;
     const tz = Math.floor(to / NX);
@@ -77,6 +78,8 @@ export function makePaths(colliders) {
     while (heap.length) {
       const n = pop()[1];
       if (n === to) break;
+      if (done[n]) continue;
+      done[n] = 1;
       const i = n % NX;
       const j = Math.floor(n / NX);
       for (let b = -1; b <= 1; b++)

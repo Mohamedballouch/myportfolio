@@ -260,7 +260,7 @@ test("the detective keeps a foot on the ground, limbs in one piece, and a coat t
 
 test("every stretch of the walk has a real street, and every street has its plate", async () => {
   const { STREETS, ZONES, ZONE_STREETS } = await import("../game/places.js");
-  assert.equal(ZONE_STREETS.length, ZONES.length + 2);
+  assert.equal(ZONE_STREETS.length, ZONES.length + 3);
   for (const key of ZONE_STREETS) assert.ok(STREETS[key], key);
   const city = readFileSync(new URL("../game/city-world.js", import.meta.url), "utf8");
   for (const [key, [name, arabic]] of Object.entries(STREETS)) {
@@ -409,4 +409,27 @@ test("the keeper really learns, and only from the shots", () => {
   k.forget();
   assert.ok(k.expects().every((p) => Math.abs(p - guess) < 1e-9));
   for (const l of languages) assert.equal(new Set(words[l].match.zones).size, CORNERS);
+});
+
+test("the clock on the square shows the time in Casablanca", async () => {
+  const { clockAt } = await import("../game/city-square.js");
+  const { hour, minute, text } = clockAt(new Date("2025-07-01T14:30:00Z"));
+  assert.equal(text, "15:30");
+  assert.ok(Math.abs(hour - 3.5 / 12) < 1e-9);
+  assert.equal(minute, 0.5);
+});
+
+test("the way back from the far corner of the square is found at once", async () => {
+  const { makePaths } = await import("../game/city-paths.js");
+  // a wall with one gap, and a round thing in the middle of the square
+  const { pathTo, blocked } = makePaths([[-40, -9.4, -150, 6.2], [9.4, 40, -150, 60], [-29, -12, 25, 41], [-9.4, 3, -60, -58]]);
+  const started = performance.now();
+  const way = pathTo({ x: -32, z: 46 }, { x: 7, z: -120 });
+  assert.ok(performance.now() - started < 1500);
+  assert.deepEqual(way.at(-1), [7, -120]);
+  let [x, z] = [-32, 46];
+  for (const [a, b] of way) {
+    for (let k = 0; k <= 40; k++) assert.ok(!blocked(x + ((a - x) * k) / 40, z + ((b - z) * k) / 40, 0.3));
+    [x, z] = [a, b];
+  }
 });

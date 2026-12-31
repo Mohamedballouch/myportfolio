@@ -2,7 +2,7 @@
 // sight to the walls, the floor, the lamp and whoever is home, so rooms shift as you walk past.
 import * as THREE from "three";
 
-export const ROOM = { dark: 0, home: 1, office: 2, hall: 3, cafe: 4, pharmacy: 5, grocer: 6, cinema: 7 };
+export const ROOM = { dark: 0, home: 1, office: 2, hall: 3, cafe: 4, pharmacy: 5, grocer: 6, cinema: 7, books: 8, flowers: 9 };
 
 const GLSL = `
 uniform float roomTime; uniform sampler2D shopMap; varying vec2 vPane; varying vec3 vRoom; varying vec3 vW; varying vec3 vWN;
@@ -21,9 +21,65 @@ float person(vec2 p, float turn){
   return 1. - smoothstep(-.02, .02, d);
 }
 vec3 wallTone(float s){ return s < .2 ? vec3(.80,.66,.42) : s < .4 ? vec3(.62,.70,.58) : s < .6 ? vec3(.86,.78,.64) : s < .8 ? vec3(.74,.46,.34) : vec3(.48,.60,.68); }
+// what is set out behind the glass: two steps of goods, by kind of shop
+void display(inout vec3 c, vec3 o, vec3 d, float kind, float s, vec3 glow, float t){
+  float soft = .004 + length(vW - cameraPosition) * .0011;
+  for (int j = 1; j >= 0; j--) {
+    float back = float(j), tp = (.26 + back * .36) / max(d.z, 1e-3); if (tp > t) continue;
+    vec3 w = o + d * tp; float base = .86 + back * .2;
+    bool cafe = kind < 4.5, drug = kind > 4.5 && kind < 5.5, food = kind > 5.5 && kind < 6.5, film = kind > 6.5 && kind < 7.5, books = kind > 7.5 && kind < 8.5, buds = kind > 8.5;
+    float cw = film ? 1.02 : buds ? .3 : books ? mix(.3, .062, back) : food ? mix(.46, .2, back) : drug ? .25 : mix(.34, .19, back);
+    float id = floor(w.x / cw + back * .5), a = h1(id * 3.1 + s + back * 7.), b = h1(id * 5.7 + s * 2. + back * 3.);
+    vec2 q = vec2((fract(w.x / cw + back * .5) - .5) * cw, w.y - base);
+    float m = 9.; vec3 tone = vec3(.8);
+    if (film) {
+      if (j == 1) { vec2 e = abs(q - vec2(0., .62)) - vec2(.4, .56); m = max(e.x, e.y); float in_ = step(m, -.035);
+        tone = mix(vec3(.62,.42,.14), mix(mix(vec3(.55,.10,.08), vec3(.08,.30,.34), step(.5, a)), vec3(.92,.72,.38), smoothstep(.17, .15, length(q - vec2((b - .5) * .3, .78)))) * (.75 + .25 * step(.24, q.y)), in_);
+        tone = mix(tone, vec3(.9,.84,.68), in_ * step(abs(q.y - .2), .02) * step(abs(q.x), .26)); }
+    } else if (books) {
+      // faces to the street in front, spines behind
+      float h = j == 0 ? .25 + a * .07 : .27 + a * .1, wide = j == 0 ? .095 : .026; vec2 e = abs(q - vec2(0., h * .5)) - vec2(wide, h * .5); m = max(e.x, e.y);
+      tone = a < .22 ? vec3(.50,.10,.08) : a < .42 ? vec3(.08,.30,.32) : a < .62 ? vec3(.82,.72,.50) : a < .8 ? vec3(.14,.20,.36) : vec3(.66,.36,.10);
+      vec3 ink = a > .42 && a < .62 ? vec3(.30,.12,.08) : vec3(.90,.80,.56);
+      tone = mix(tone, ink, j == 0 ? max(step(abs(q.y - h * .72), .016) * step(abs(q.x), .06), smoothstep(.034, .03, length(q - vec2(0., h * .36)))) : step(abs(abs(q.y - h * .5) - h * .32), .008));
+    } else if (buds) {
+      // bunches in vases
+      float h = .26 + a * .12, vase = max(abs(q.y - .08) - .08, abs(q.x) - .042 - .03 * q.y / .16); vec2 g = q - vec2(0., h);
+      vec2 cell = floor(g / .055); vec2 in_ = g - (cell + .5) * .055 + (vec2(h1(cell.x + cell.y * 9. + id), h1(cell.x * 5. + cell.y + id)) - .5) * .018;
+      float bloom = max(length(in_) - .026, length(g * vec2(.85, 1.)) - .115), green = max(length(g + vec2(0., .06)) - .1, .14 - q.y); m = min(vase, min(bloom, green));
+      vec3 petal = a < .25 ? vec3(.86,.14,.22) : a < .5 ? vec3(.92,.62,.12) : a < .75 ? vec3(.88,.80,.74) : vec3(.70,.24,.56);
+      tone = bloom < soft ? petal * (.75 + .4 * h1(cell.x + cell.y * 3.)) : vase < soft ? mix(vec3(.16,.34,.46), vec3(.80,.74,.62), step(.5, b)) : vec3(.12,.30,.12);
+    } else if (food && j == 0) {
+      // spices and fruit, heaped in bowls
+      float h = .20 + a * .08, bowl = max(abs(q.y - .045) - .045, abs(q.x) - .15 - q.y * .5);
+      float heap = max(q.y - h, abs(q.x) - .165 * (1. - (q.y - .08) / h)); m = min(bowl, max(heap, .08 - q.y));
+      vec3 spice = a < .25 ? vec3(.86,.34,.06) : a < .5 ? vec3(.74,.10,.05) : a < .75 ? vec3(.90,.62,.10) : vec3(.36,.44,.12);
+      if (b > .6) spice *= .72 + .4 * smoothstep(.028, .012, length(fract(vec2(q.x / .062 + step(.5, fract(q.y / .11)) * .5, q.y / .055)) * .06 - .03));
+      tone = q.y < .09 ? mix(vec3(.14,.34,.52), vec3(.9,.86,.76), step(.5, fract(q.x * 22.))) : spice;
+    } else if (drug) {
+      float h = .15 + a * .2, half_ = .06 + b * .045; vec2 e = abs(q - vec2(0., h * .5)) - vec2(half_, h * .5); m = max(e.x, e.y);
+      if (b > .6) m = min(max(abs(q.x) - half_ * .8, abs(q.y - h * .38) - h * .38), max(abs(q.x) - half_ * .35, abs(q.y - h * .5) - h * .5));
+      tone = mix(vec3(.90,.94,.90), a < .4 ? vec3(.10,.46,.32) : a < .7 ? vec3(.14,.34,.58) : vec3(.72,.20,.14), step(abs(q.y - h * .45), h * .14));
+    } else if (cafe && j == 0) {
+      // pastries on brass stands
+      float y = fract(q.y / .17) * .17, n = floor(q.y / .17); float r1 = length(vec2((fract(q.x / .1) - .5) * .1, (y - .045) * 1.15)) - .043;
+      float tray = max(abs(y - .008) - .008, abs(q.x) - .15); m = q.y < 0. || n > 1. + step(.55, a) ? 9. : min(max(r1, abs(q.x) - .145), tray); if (n > .5) m = max(m, abs(q.x) - .1);
+      tone = r1 < tray ? mix(vec3(.80,.48,.17), n + b > 1.2 ? vec3(.42,.20,.09) : vec3(.93,.78,.52), step(.5, h1(id + n + floor(q.x / .1)))) : vec3(.74,.52,.18);
+    } else {
+      // bottles and jars
+      float h = .22 + a * .1; m = min(max(abs(q.x) - .052, abs(q.y - h * .34) - h * .34), max(abs(q.x) - .019, abs(q.y - h * .5) - h * .5));
+      tone = b < .3 ? vec3(.10,.30,.17) : b < .55 ? vec3(.46,.15,.06) : b < .8 ? vec3(.72,.46,.12) : vec3(.12,.30,.38); tone = mix(tone, vec3(.92,.86,.70), step(abs(q.y - h * .3), h * .11));
+    }
+    float on = 1. - smoothstep(-soft, soft, m); tone *= .62 + .45 * smoothstep(0., .5, q.y) + .18 * smoothstep(.03, .0, abs(m + .012));
+    c = mix(c, tone * mix(vec3(1.), glow, .55) * (.74 - .2 * back), on);
+    // the step they stand on, and their shade on it
+    float step_ = smoothstep(soft, -soft, q.y); vec3 board = (cafe ? vec3(.30,.13,.06) : drug ? vec3(.62,.70,.64) : books ? vec3(.26,.15,.08) : film ? vec3(.24,.05,.04) : vec3(.34,.20,.10)) * (.5 + .5 * smoothstep(-.025, 0., q.y));
+    c = mix(c, board * glow * .5, step_);
+  }
+}
 vec3 roomLight(vec2 u, vec2 size, vec3 d, float kind, float s){
   bool shop = kind > 3.5; bool office = kind > 1.5 && kind < 2.5;
-  float rw = shop ? size.x + .5 : max(size.x * 1.7, 3.1), rh = shop ? 3.2 : max(2.9, size.y + 1.), depth = shop ? 4.2 : office ? 5. : 3.4;
+  float rw = shop ? size.x + .5 : max(size.x * 1.7, 3.1), rh = shop ? max(3.2, size.y + .84) : max(2.9, size.y + 1.), depth = shop ? 4.2 : office ? 5. : 3.4;
   vec3 o = vec3(rw * .5 + (u.x - .5) * size.x, (shop ? .72 : size.y > 2.4 ? .1 : .85) + u.y * size.y, 0.);
   vec3 t3 = vec3((d.x > 0. ? rw - o.x : -o.x) / d.x, (d.y > 0. ? rh - o.y : -o.y) / d.y, depth / max(d.z, 1e-3));
   float t = min(t3.x, min(t3.y, t3.z)); vec3 p = o + d * t;
@@ -34,7 +90,7 @@ vec3 roomLight(vec2 u, vec2 size, vec3 d, float kind, float s){
   vec3 tone = wallTone(h1(s + 1.)); vec3 c;
   float near2;
   if (t == t3.z) {
-    if (shop) { float row = kind - 4.; c = textureLod(shopMap, vec2(p.x / rw, 1. - (row + 1.) * .25 + clamp(p.y / rh, .02, .98) * .25), clamp(log2(length(vW - cameraPosition) / 5.), 0., 4.)).rgb * (kind > 4.5 && kind < 5.5 ? .5 : .95); }
+    if (shop) { float row = kind > 8.5 ? 2. : kind > 7.5 ? 0. : kind - 4.; c = textureLod(shopMap, vec2(p.x / rw, 1. - (row + 1.) * .25 + clamp(p.y / rh, .02, .98) * .25), clamp(log2(length(vW - cameraPosition) / 5.), 0., 4.)).rgb * (kind > 4.5 && kind < 5.5 ? .5 : .95); }
     else {
       c = tone;
       // a door, two pictures, a band of tiles
@@ -70,6 +126,10 @@ vec3 roomLight(vec2 u, vec2 size, vec3 d, float kind, float s){
   }
   // the lamp itself
   if (!tv && !office) for (int i = 0; i < 3; i++) { if (!shop && i > 0) break; vec3 l = shop ? vec3(rw * (float(i) + .5) / 3., rh - .85, 1.5) : lamp; vec3 m = l - o; float g = length(cross(m, d)); if (dot(m, d) / dot(d, d) < t + .3) c += glow * (smoothstep(.13, .10, g) * 2.6 + .035 / (g * g + .03) * .5); }
+  if (shop) {
+    c *= .8; c /= 1. + .34 * max(c.r, max(c.g, c.b)); // light you can look at
+    display(c, o, d, kind, s, glow, t);
+  }
   // curtains hang just inside
   if (!shop && !office) {
     float w = h1(s + 20.) > .82 ? .5 : .10 + .2 * h1(s + 21.), e = min(u.x, 1. - u.x);

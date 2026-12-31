@@ -34,5 +34,5 @@ export const STREETS = {
   gate: ["Bab Marrakech", "باب مراكش"],
   sea: ["Boulevard Sidi Mohammed Ben Abdallah", "شارع سيدي محمد بن عبد الله"],
 };
-// the street each stretch of the walk is on: the zones in their order, the passage, the souk
-export const ZONE_STREETS = ["nations", ...Array(5).fill("boulevard"), "gate", "sea", "tazi", "habous"];
+// the street each stretch of the walk is on: the zones in their order, the passage, the souk, the square
+export const ZONE_STREETS = ["nations", ...Array(5).fill("boulevard"), "gate", "sea", "tazi", "habous", "nations"];

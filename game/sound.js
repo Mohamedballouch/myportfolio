@@ -177,6 +177,11 @@ export const sfx = {
       tone(988, 0.05, 0.7, "triangle", 988, 0.3);
     }
   },
+  // a flock going up
+  wings() {
+    if (!this.on) return;
+    for (let i = 0; i < 9; i++) setTimeout(() => burst(620 + (i % 3) * 240, 0.9, 0.12 * (1 - i / 11), 0.07), i * 58 + (i % 2) * 14);
+  },
   // two notes, and the doors slide
   doors() {
     if (!this.on) return;

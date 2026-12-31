@@ -885,6 +885,24 @@
   visibility: visible;
   transform: translate(-50%, 0);
 }
+.city.arrive .act.show {
+  opacity: 0;
+  visibility: hidden;
+}
+/* clear of the tools on the right and the name of the place on the left */
+.city[data-belt="row"] .act {
+  bottom: 122px;
+}
+@media (max-width: 1279px) {
+  .city[data-belt="row"] .act {
+    left: auto;
+    right: max(16px, 2.4vw);
+    transform: translateY(24px);
+  }
+  .city[data-belt="row"] .act.show {
+    transform: none;
+  }
+}
 .city .act kbd {
   flex: none;
   width: 46px;
@@ -1983,6 +2001,28 @@
     bottom: 96px;
     max-width: calc(100% - 330px);
     transform: translateX(-50%);
+  }
+}
+/* the name of the place stays under the case and beside the tools */
+@media (pointer: coarse) {
+  .city[data-belt="pairs"] .place {
+    max-width: calc(100% - 160px);
+  }
+  .city[data-belt="pairs"] .place strong {
+    font-size: 40px;
+  }
+  .city[data-belt="pairs"] .place span {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+}
+/* on a short screen it sits just above the thumb stick, and makes way for what you can do here */
+@media (pointer: coarse) and (max-height: 779px) {
+  .city[data-belt="pairs"] .place {
+    bottom: 160px;
+  }
+  .city[data-belt="pairs"]:has(.act.show) .place {
+    visibility: hidden;
   }
 }
 /* small phones: nothing on top of anything else */
